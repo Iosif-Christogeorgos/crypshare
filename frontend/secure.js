@@ -772,8 +772,9 @@ async function searchUserByUsername() {
           showToast(`Added @${userData.username} as contact ✓`);
         } catch (error) {
           console.error("Add contact error:", error);
-          searchResult.innerHTML =
-            '<div class="search-error">Failed to add contact</div>';
+          searchResult.innerHTML = `<div class="search-error">Failed to add contact: ${escapeHtml(
+            error.message,
+          )}</div>`;
         }
       });
   } catch (error) {

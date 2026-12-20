@@ -278,6 +278,10 @@ const app = express();
 // =============================================================================
 // Trust Proxy (REQUIRED for reverse proxy deployments)
 // =============================================================================
+// Rate limits key on req.ip. Render's proxy adds the real client address as the
+// last X-Forwarded-For entry, so trusting one hop gives that address and ignores
+// any value a client forges. A host with a different number of proxies in front
+// needs a different value, or users end up sharing limits (or can forge them).
 app.set("trust proxy", 1);
 
 // =============================================================================
@@ -1063,7 +1067,12 @@ app.get("/metadata/:fileId", metadataLimiter, async (req, res) => {
 
     if (error) {
       console.error("❌ Metadata RPC error:", error.message);
-      return res.json(null);
+      // Not null: that means the file has no metadata, so a signed file would
+      // show as unsigned and skip its integrity check
+      return res.status(500).json({
+        success: false,
+        error: "Internal server error retrieving metadata.",
+      });
     }
 
     // RPC returns array, get first result
@@ -1126,7 +1135,11 @@ app.get(
 
       if (error) {
         console.error("❌ Recipient-key RPC error:", error.message);
-        return res.json(null);
+        // Not null: that tells the recipient they aren't allowed to open the file
+        return res.status(500).json({
+          success: false,
+          error: "Internal server error retrieving key.",
+        });
       }
 
       // RPC returns JSONB directly or null if not a recipient

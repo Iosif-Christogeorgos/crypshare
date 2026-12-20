@@ -401,6 +401,10 @@ async function storeContacts(contacts) {
   });
 }
 
+function isSameKey(a, b) {
+  return a?.crv === b?.crv && a?.x === b?.x && a?.y === b?.y;
+}
+
 /**
  * Add a contact (known recipient).
  * SECURITY: Computes fingerprint client-side from public key.
@@ -453,6 +457,13 @@ export async function addContact(publicIdentity) {
     // We still use the computed fingerprint, not the server's
   }
 
+  // IDs are derived from the encryption key (see generateIdentity), so a mismatch
+  // means the identity was altered. It would also let a different key take over an
+  // existing contact's entry.
+  if (publicIdentity.id !== computedFingerprint.slice(0, 32)) {
+    throw new Error("This identity's ID doesn't match its key, so it can't be trusted.");
+  }
+
   // Try to import the keys to validate they work
   try {
     await CryptoModule.importECDHPublicKey(publicIdentity.encryptionPublicKey);
@@ -472,7 +483,19 @@ export async function addContact(publicIdentity) {
   // Check if contact already exists
   const existingIndex = contacts.findIndex((c) => c.id === verifiedContact.id);
   if (existingIndex >= 0) {
-    // Update existing contact
+    // A registered identity's keys never change, so different keys here mean the
+    // server or file is lying. Saved keys are what signatures are checked against.
+    const existing = contacts[existingIndex];
+    if (
+      existing.fingerprint !== computedFingerprint ||
+      !isSameKey(existing.signingPublicKey, verifiedContact.signingPublicKey)
+    ) {
+      throw new Error(
+        `The keys for ${existing.displayName} have changed. Compare fingerprints with them, ` +
+          "and remove the old contact first if the change is genuine.",
+      );
+    }
+    // Same keys: only details such as the display name are updated
     contacts[existingIndex] = verifiedContact;
   } else {
     contacts.push(verifiedContact);
