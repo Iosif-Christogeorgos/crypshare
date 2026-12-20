@@ -13,6 +13,10 @@ const frontendDir = path.join(backendDir, "../frontend");
 const PORT = 39872;
 const BASE = `http://127.0.0.1:${PORT}`;
 const ALL_ZERO_ID = `file-${"0".repeat(64)}.bin`;
+// Uploads that never got metadata, seeded before the server starts
+const ABANDONED_ID = `file-${"a".repeat(64)}.bin`;
+const IN_PROGRESS_ID = `file-${"b".repeat(64)}.bin`;
+const MB = 1024 * 1024;
 
 let mock;
 let server;
@@ -105,6 +109,11 @@ async function registerRequest(identity, username, signingIdentity = identity) {
 
 beforeAll(async () => {
   mock = await startMockBackend();
+  const hourFromNow = (hours) => new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  mock.objects.set(ABANDONED_ID, Buffer.from("abandoned"));
+  mock.tables.upload_tokens.push({ file_id: ABANDONED_ID, token_hash: "x", expires_at: hourFromNow(-1) });
+  mock.objects.set(IN_PROGRESS_ID, Buffer.from("in progress"));
+  mock.tables.upload_tokens.push({ file_id: IN_PROGRESS_ID, token_hash: "y", expires_at: hourFromNow(1) });
   server = spawn(process.execPath, ["server.js"], {
     cwd: backendDir,
     env: {
@@ -300,21 +309,23 @@ describe("upload and download", () => {
 
 describe("metadata", () => {
   const fingerprint = "ab".repeat(32);
+  const recipientKey = {
+    recipientFingerprint: fingerprint.toUpperCase(),
+    ephemeralPublicKey: { kty: "EC" },
+    encryptedKey: "ek",
+    iv: "iv",
+  };
   const metadata = (overrides = {}) => ({
     size: 10,
     contentHash: "c".repeat(64),
     expiryHours: 24,
     accessModes: ["identity"],
-    encryptedKeys: [
-      {
-        recipientFingerprint: fingerprint.toUpperCase(),
-        ephemeralPublicKey: { kty: "EC" },
-        encryptedKey: "ek",
-        iv: "iv",
-      },
-    ],
+    encryptedKeys: [recipientKey],
     ...overrides,
   });
+  const headStatus = async (fileId) =>
+    (await fetch(`${BASE}/download/${fileId}`, { method: "HEAD", headers: freshClient() }))
+      .status;
 
   it("stores metadata once and keeps recipient keys out of it", async () => {
     const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
@@ -353,12 +364,71 @@ describe("metadata", () => {
     ["encryptedKeys that isn't a list", { encryptedKeys: "nope" }],
     ["recipient key without fingerprint", { encryptedKeys: [{ encryptedKey: "x" }] }],
     ["plaintext key", { aesKey: "secret" }],
-  ])("rejects %s", async (_name, overrides) => {
+    [
+      "the same recipient twice",
+      { encryptedKeys: [recipientKey, { ...recipientKey, recipientFingerprint: fingerprint }] },
+    ],
+  ])("rejects %s without spending the upload token", async (_name, overrides) => {
     const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
     const res = await postJson(`/metadata/${fileId}`, metadata(overrides), {
       "x-upload-token": uploadToken,
     });
     expect(res.status).toBe(400);
+
+    const retry = await postJson(`/metadata/${fileId}`, metadata(), {
+      "x-upload-token": uploadToken,
+    });
+    expect(retry.status).toBe(201);
+  });
+
+  it("enforces the size limit of the chosen expiry, allowing for encryption overhead", async () => {
+    // 25MB of file encrypts to 400 chunks of 32 bytes overhead plus a header
+    const atLimit = await uploadStream(new Uint8Array(25 * MB + 400 * 32 + 100));
+    const ok = await postJson(`/metadata/${atLimit.fileId}`, metadata({ expiryHours: 168 }), {
+      "x-upload-token": atLimit.uploadToken,
+    });
+    expect(ok.status).toBe(201);
+
+    const tooBig = await uploadStream(new Uint8Array(26 * MB));
+    const res = await postJson(`/metadata/${tooBig.fileId}`, metadata({ expiryHours: 168 }), {
+      "x-upload-token": tooBig.uploadToken,
+    });
+    expect(res.status).toBe(413);
+    expect((await res.json()).error).toContain("25MB");
+    expect(await headStatus(tooBig.fileId)).toBe(404);
+  }, 30000);
+
+  it("discards the upload instead of reporting success when recipient keys can't be stored", async () => {
+    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    mock.failingInserts.add("file_recipients");
+    try {
+      const res = await postJson(`/metadata/${fileId}`, metadata(), {
+        "x-upload-token": uploadToken,
+      });
+      expect(res.status).toBe(500);
+    } finally {
+      mock.failingInserts.delete("file_recipients");
+    }
+
+    expect(await headStatus(fileId)).toBe(404);
+    const stored = await fetch(`${BASE}/metadata/${fileId}`, { headers: freshClient() });
+    expect(await stored.json()).toBeNull();
+  });
+
+  it("doesn't let viewing download pages block finishing an upload", async () => {
+    const client = freshClient();
+    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    for (let i = 0; i < 50; i++) {
+      await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: client });
+    }
+    const blocked = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: client });
+    expect(blocked.status).toBe(429);
+
+    const res = await postJson(`/metadata/${fileId}`, metadata(), {
+      "x-upload-token": uploadToken,
+      ...client,
+    });
+    expect(res.status).toBe(201);
   });
 
   it("stores the validated expiry instead of what the uploader sent", async () => {
@@ -379,6 +449,18 @@ describe("metadata", () => {
   it("returns null for unknown files", async () => {
     const res = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: freshClient() });
     expect(await res.json()).toBeNull();
+  });
+});
+
+describe("abandoned uploads", () => {
+  it("deletes uploads whose token expired without metadata, and only those", async () => {
+    // The cleanup runs in the background when the server starts
+    for (let i = 0; i < 50 && mock.objects.has(ABANDONED_ID); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(mock.objects.has(ABANDONED_ID)).toBe(false);
+    expect(mock.tables.upload_tokens.some((t) => t.file_id === ABANDONED_ID)).toBe(false);
+    expect(mock.objects.has(IN_PROGRESS_ID)).toBe(true);
   });
 });
 

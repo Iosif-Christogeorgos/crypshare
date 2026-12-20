@@ -51,6 +51,8 @@ export function startMockBackend() {
     public_keys: [],
   };
   const usedNonces = new Set();
+  // Tables whose inserts fail, to test how the server handles database errors
+  const failingInserts = new Set();
 
   function handleRpc(name, args) {
     switch (name) {
@@ -107,6 +109,9 @@ export function startMockBackend() {
     }
 
     if (req.method === "POST") {
+      if (failingInserts.has(table)) {
+        return json(500, { code: "XX000", message: "simulated failure" });
+      }
       const incoming = JSON.parse(body.toString());
       const upsert = (req.headers.prefer || "").includes("merge-duplicates");
       for (const row of Array.isArray(incoming) ? incoming : [incoming]) {
@@ -209,6 +214,7 @@ export function startMockBackend() {
         close: () => new Promise((done) => server.close(done)),
         objects,
         tables,
+        failingInserts,
       });
     });
   });
