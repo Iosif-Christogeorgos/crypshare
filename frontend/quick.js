@@ -272,7 +272,9 @@ async function executeUpload() {
       try {
         await executeStreamingUpload(file, expiryHours);
       } catch (streamError) {
-        if (streamError.name === "AbortError") throw streamError;
+        if (["AbortError", "MetadataError"].includes(streamError.name)) {
+          throw streamError;
+        }
         console.warn("Streaming failed, falling back:", streamError.message);
         await executeBufferedUpload(file, expiryHours);
       }
@@ -453,18 +455,26 @@ async function uploadMetadata(fileId, file, expiryHours, uploadToken) {
     signature: null,
   };
 
-  // CRITICAL: Always upload metadata so the cleanup job knows when to delete the file
-  // Previously this was conditional on expiryHours !== 24, causing 24h files to
-  // be orphaned in R2 forever (never cleaned up)
+  // CRITICAL: Always upload metadata so the cleanup job knows when to delete the file.
+  // Without it the file has no expiry, so a failure here fails the upload.
   updateProgress(95, "Saving metadata...");
-  await fetch(`/metadata/${fileId}`, {
+  const response = await fetch(`/metadata/${fileId}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Upload-Token": uploadToken,
     },
     body: JSON.stringify(metadata),
-  });
+  }).catch(() => null);
+
+  if (!response?.ok) {
+    const body = await response?.json().catch(() => null);
+    const error = new Error(
+      body?.error || "Failed to save the file's expiry. Please try again.",
+    );
+    error.name = "MetadataError"; // Already uploaded, so don't retry the upload
+    throw error;
+  }
 }
 
 async function showUploadSuccess(shareLink, expiresAt) {

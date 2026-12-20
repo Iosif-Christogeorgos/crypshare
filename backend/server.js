@@ -45,17 +45,42 @@ const __dirname = path.dirname(__filename);
 // Configuration
 // =============================================================================
 const PORT = process.env.PORT || 3000;
-const DEFAULT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+const DEFAULT_EXPIRY_HOURS = 24;
 const CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+const MB = 1024 * 1024;
 
-// Allowed expiry options (in hours) - validated on upload
+// Allowed expiry options (in hours) and the largest file each one allows.
+// Must match EXPIRY_SIZE_LIMITS in frontend/file-handler.js.
 // IMPORTANT: Max value (168h = 7 days) determines R2 Lifecycle Rule configuration
 // R2 Bucket MUST have lifecycle rules configured:
 //   1. Abort incomplete multipart uploads after 1 day
 //   2. Delete all objects after 8 days (max_expiry + 1 day buffer)
-// This catches "ghost files" where R2 upload succeeded but metadata failed.
+// These are a backstop: uploads that never get metadata are deleted when their
+// upload token expires (see cleanupAbandonedUploads).
 // See: Cloudflare Dashboard > R2 > Bucket Settings > Lifecycle Rules
-const ALLOWED_EXPIRY_HOURS = [1, 6, 24, 72, 168]; // 1h, 6h, 24h, 3d, 7d
+const EXPIRY_SIZE_LIMITS = {
+  1: 375 * MB,
+  6: 250 * MB,
+  24: 125 * MB,
+  72: 50 * MB,
+  168: 25 * MB,
+};
+const ALLOWED_EXPIRY_HOURS = Object.keys(EXPIRY_SIZE_LIMITS).map(Number);
+const MAX_FILE_SIZE = 375 * MB;
+
+// Uploads are ciphertext, which is slightly larger than the file: a header holding
+// the encrypted filename (at most 64KB) plus 32 bytes (IV, length and GCM tag) per
+// 64KB chunk. Mirrors the format in frontend/crypto.js.
+const ENCRYPTION_CHUNK_SIZE = 64 * 1024;
+const MAX_HEADER_SIZE = 1 + 2 + 12 + 4 + (0xffff + 16) + 4;
+
+function maxCiphertextSize(fileSize) {
+  return (
+    fileSize + Math.ceil(fileSize / ENCRYPTION_CHUNK_SIZE) * 32 + MAX_HEADER_SIZE
+  );
+}
+
+const MAX_UPLOAD_SIZE = maxCiphertextSize(MAX_FILE_SIZE);
 
 // =============================================================================
 // Initialize Supabase Client
@@ -112,6 +137,79 @@ function isValidEncryptedKey(key) {
     typeof key.ephemeralPublicKey === "object" &&
     key.ephemeralPublicKey !== null
   );
+}
+
+/**
+ * Check uploader-supplied metadata, which is later shown to whoever opens the link.
+ * @returns {string|null} An error message, or null if the metadata is valid
+ */
+function validateMetadata(metadata) {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    return "Invalid metadata format.";
+  }
+
+  if (metadata.plaintextKey || metadata.rawKey || metadata.aesKey) {
+    console.warn("⚠️ SECURITY: Attempted to store plaintext key in metadata!");
+    return "Invalid metadata: plaintext keys are not allowed.";
+  }
+
+  if (
+    metadata.expiryHours !== undefined &&
+    !ALLOWED_EXPIRY_HOURS.includes(Number(metadata.expiryHours))
+  ) {
+    return `Invalid expiry time. Allowed values: ${ALLOWED_EXPIRY_HOURS.join(", ")} hours.`;
+  }
+
+  if (
+    metadata.size !== undefined &&
+    (!Number.isSafeInteger(metadata.size) || metadata.size < 0)
+  ) {
+    return "Invalid file size.";
+  }
+
+  if (
+    metadata.contentHash !== undefined &&
+    metadata.contentHash !== null &&
+    !SHA256_HEX_PATTERN.test(metadata.contentHash)
+  ) {
+    return "Invalid content hash.";
+  }
+
+  if (metadata.encryptedKeys !== undefined) {
+    if (
+      !Array.isArray(metadata.encryptedKeys) ||
+      !metadata.encryptedKeys.every(isValidEncryptedKey)
+    ) {
+      return "Invalid recipient keys.";
+    }
+    // Each recipient has one row per file, so a repeat would fail the insert
+    const fingerprints = metadata.encryptedKeys.map((key) =>
+      key.recipientFingerprint.toLowerCase(),
+    );
+    if (new Set(fingerprints).size !== fingerprints.length) {
+      return "Duplicate recipient keys.";
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Delete an upload and any metadata it has. Used when an upload can't be completed
+ * after its one-time token is spent, since nothing else would remove it before the
+ * R2 lifecycle rule.
+ */
+async function discardUpload(fileId) {
+  try {
+    await s3Client.send(
+      new DeleteObjectCommand({ Bucket: r2BucketName, Key: fileId }),
+    );
+    const { error } = await supabase.from("files").delete().eq("id", fileId);
+    if (error) throw new Error(error.message);
+    console.log(`🗑️  Discarded incomplete upload: ${fileId}`);
+  } catch (error) {
+    console.error(`❌ Failed to discard upload ${fileId}:`, error.message);
+  }
 }
 
 async function cleanupExpiredFiles() {
@@ -281,6 +379,19 @@ const metadataLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Finishing or deleting an upload has its own budget, so opening download pages
+// can't use up the requests needed to complete one
+const metadataWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60, // 3 per allowed upload
+  message: {
+    success: false,
+    error: "Too many requests. Please try again later.",
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // =============================================================================
 // Canonical URL Redirect (www → non-www)
 // =============================================================================
@@ -386,21 +497,49 @@ async function verifyAndConsumeUploadToken(fileId, token) {
   return data === true;
 }
 
-// Cleanup expired tokens periodically
-setInterval(
-  async () => {
-    try {
-      const { error } = await supabase
-        .from("upload_tokens")
-        .delete()
-        .lt("expires_at", new Date().toISOString());
-      if (error) console.error("❌ Token cleanup error:", error.message);
-    } catch (e) {
-      console.error("❌ Token cleanup error:", e.message);
+/**
+ * Delete uploads whose metadata never arrived, such as when the browser closed or
+ * saving the metadata failed. Saving metadata or deleting the file spends the
+ * token, so a token that expired unused means nothing else will delete the file.
+ */
+async function cleanupAbandonedUploads() {
+  try {
+    const { data: abandoned, error } = await supabase
+      .from("upload_tokens")
+      .select("file_id")
+      .lt("expires_at", new Date().toISOString());
+
+    if (error) {
+      console.error("❌ Token cleanup error:", error.message);
+      return;
     }
-  },
-  15 * 60 * 1000,
-); // Every 15 minutes
+
+    for (const { file_id: fileId } of abandoned ?? []) {
+      try {
+        await s3Client.send(
+          new DeleteObjectCommand({ Bucket: r2BucketName, Key: fileId }),
+        );
+        // Remove the token only once the file is gone, so a failure is retried
+        const { error: tokenError } = await supabase
+          .from("upload_tokens")
+          .delete()
+          .eq("file_id", fileId);
+        if (tokenError) throw new Error(tokenError.message);
+        console.log(`🗑️  Abandoned upload deleted: ${fileId}`);
+      } catch (deleteError) {
+        console.error(
+          `❌ Failed to delete abandoned upload ${fileId}:`,
+          deleteError.message,
+        );
+      }
+    }
+  } catch (error) {
+    console.error("❌ Token cleanup error:", error.message);
+  }
+}
+
+cleanupAbandonedUploads();
+setInterval(cleanupAbandonedUploads, CLEANUP_INTERVAL_MS);
 
 // =============================================================================
 // Ownership Nonce Tracking (Replay Attack Prevention)
@@ -446,7 +585,7 @@ setInterval(
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 375 * 1024 * 1024, // 375MB
+    fileSize: MAX_UPLOAD_SIZE,
   },
 });
 
@@ -509,7 +648,7 @@ app.post(
 // POST /upload-stream - Accept encrypted file via raw stream (for large files)
 // MEMORY-EFFICIENT: Streams directly to R2 without buffering entire file in RAM
 app.post("/upload-stream", uploadLimiter, async (req, res) => {
-  const MAX_STREAM_SIZE = 375 * 1024 * 1024; // 375MB
+  const MAX_STREAM_SIZE = MAX_UPLOAD_SIZE;
 
   try {
     const fileId = generateUniqueFileId();
@@ -717,10 +856,14 @@ app.get("/download/:fileId", downloadLimiter, async (req, res) => {
  * POST /metadata/:fileId - Store file metadata (encrypted keys, signatures)
  * Requires upload token from the original upload response for authorization.
  */
-app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
-  try {
-    const fileId = req.params.fileId;
+app.post("/metadata/:fileId", metadataWriteLimiter, async (req, res) => {
+  const fileId = req.params.fileId;
+  // The upload token is single-use. Once it's spent the uploader can neither retry
+  // nor delete the file, so any later failure discards the upload here.
+  let tokenSpent = false;
+  let stored = false;
 
+  try {
     if (!FILE_ID_PATTERN.test(fileId)) {
       return res.status(400).json({
         success: false,
@@ -738,6 +881,13 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
       });
     }
 
+    // Check everything that doesn't need storage before spending the token
+    const metadata = req.body;
+    const validationError = validateMetadata(metadata);
+    if (validationError) {
+      return res.status(400).json({ success: false, error: validationError });
+    }
+
     // Verify and consume token atomically (database-backed, one-time use)
     const tokenValid = await verifyAndConsumeUploadToken(fileId, uploadToken);
     if (!tokenValid) {
@@ -746,15 +896,18 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
         error: "Invalid or expired upload token.",
       });
     }
+    tokenSpent = true;
 
-    // Verify file exists in R2
+    // Verify file exists in R2 and get its real size
+    let storedSize;
     try {
-      await s3Client.send(
+      const headResult = await s3Client.send(
         new HeadObjectCommand({
           Bucket: r2BucketName,
           Key: fileId,
         }),
       );
+      storedSize = headResult.ContentLength;
     } catch (headError) {
       if (
         headError.name === "NotFound" ||
@@ -768,74 +921,21 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
       throw headError;
     }
 
-    const metadata = req.body;
-    if (!metadata || typeof metadata !== "object") {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid metadata format.",
-      });
-    }
+    const expiryHours =
+      metadata.expiryHours === undefined
+        ? DEFAULT_EXPIRY_HOURS
+        : Number(metadata.expiryHours);
+    const expiresAt = new Date(
+      Date.now() + expiryHours * 60 * 60 * 1000,
+    ).toISOString();
 
-    // Security: Reject plaintext keys
-    if (metadata.plaintextKey || metadata.rawKey || metadata.aesKey) {
-      console.warn(
-        "⚠️ SECURITY: Attempted to store plaintext key in metadata!",
-      );
-      return res.status(400).json({
+    // The pages enforce the same limits, but uploads can come from any client
+    const sizeLimit = EXPIRY_SIZE_LIMITS[expiryHours];
+    if (storedSize > maxCiphertextSize(sizeLimit)) {
+      await discardUpload(fileId);
+      return res.status(413).json({
         success: false,
-        error: "Invalid metadata: plaintext keys are not allowed.",
-      });
-    }
-
-    // Validate expiry hours
-    let expiresAt = new Date(Date.now() + DEFAULT_EXPIRY_MS).toISOString();
-    let expiryHours;
-    if (metadata.expiryHours !== undefined) {
-      expiryHours = Number(metadata.expiryHours);
-      if (!ALLOWED_EXPIRY_HOURS.includes(expiryHours)) {
-        return res.status(400).json({
-          success: false,
-          error: `Invalid expiry time. Allowed values: ${ALLOWED_EXPIRY_HOURS.join(", ")} hours.`,
-        });
-      }
-      expiresAt = new Date(
-        Date.now() + expiryHours * 60 * 60 * 1000,
-      ).toISOString();
-    }
-
-    // Validate field types up front: metadata is uploader-controlled and later
-    // shown to whoever opens the link
-    if (
-      metadata.size !== undefined &&
-      (!Number.isSafeInteger(metadata.size) || metadata.size < 0)
-    ) {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid file size.",
-      });
-    }
-
-    if (
-      metadata.contentHash !== undefined &&
-      metadata.contentHash !== null &&
-      !SHA256_HEX_PATTERN.test(metadata.contentHash)
-    ) {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid content hash.",
-      });
-    }
-
-    if (
-      metadata.encryptedKeys !== undefined &&
-      !(
-        Array.isArray(metadata.encryptedKeys) &&
-        metadata.encryptedKeys.every(isValidEncryptedKey)
-      )
-    ) {
-      return res.status(400).json({
-        success: false,
-        error: "Invalid recipient keys.",
+        error: `Files kept for ${expiryHours} hours can be at most ${sizeLimit / MB}MB.`,
       });
     }
 
@@ -854,7 +954,7 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
     sanitizedMetadata.encryptedKeys = [];
     // Store the validated expiry rather than what the uploader sent
     sanitizedMetadata.expiresAt = new Date(expiresAt).getTime();
-    if (expiryHours !== undefined) sanitizedMetadata.expiryHours = expiryHours;
+    sanitizedMetadata.expiryHours = expiryHours;
 
     const { error } = await supabase.from("files").insert({
       id: fileId,
@@ -879,6 +979,7 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
         error.details,
         error.hint,
       );
+      await discardUpload(fileId);
       return res.status(500).json({
         success: false,
         error: "Failed to store metadata.",
@@ -912,14 +1013,18 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
           "❌ Failed to store recipient keys:",
           recipientError.message,
         );
-        // Note: File metadata is already stored, but recipient access failed
-        // This is acceptable - file can still be accessed via link if enabled
-        // In production, consider transaction rollback or cleanup
-      } else {
-        console.log(`✅ Recipient keys stored successfully`);
+        // Recipients can't open the file without their keys, so don't report a
+        // share that only half worked as a success
+        await discardUpload(fileId);
+        return res.status(500).json({
+          success: false,
+          error: "Failed to store recipient keys.",
+        });
       }
+      console.log(`✅ Recipient keys stored successfully`);
     }
 
+    stored = true;
     console.log(`✅ Metadata stored successfully for ${fileId}`);
 
     res.status(201).json({
@@ -928,6 +1033,7 @@ app.post("/metadata/:fileId", metadataLimiter, async (req, res) => {
     });
   } catch (error) {
     console.error("❌ Metadata storage error:", error);
+    if (tokenSpent && !stored) await discardUpload(fileId);
     res.status(500).json({
       success: false,
       error: "Internal server error storing metadata.",
@@ -1040,7 +1146,7 @@ app.get(
  * Security: Only the original uploader can delete a file using the upload token
  * This must be called before metadata is set (while token is still valid)
  */
-app.delete("/file/:fileId", metadataLimiter, async (req, res) => {
+app.delete("/file/:fileId", metadataWriteLimiter, async (req, res) => {
   try {
     const fileId = req.params.fileId;
 

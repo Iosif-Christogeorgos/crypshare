@@ -49,6 +49,9 @@ let hasActiveLink = false;
 let overwriteWarningShown = false;
 let linkCopied = false;
 let currentIdentity = null;
+// Keys saved by a publish that failed, such as when the username was taken.
+// A retry reuses them, so a publish that reached the server isn't lost.
+let pendingIdentity = null;
 let isUploading = false; // Prevents checkbox changes from re-enabling button during upload
 let uploadAbortController = null; // AbortController for cancelling in-progress uploads
 
@@ -274,7 +277,12 @@ async function initializeIdentityPanel() {
   if (!identityPanel) return;
 
   try {
-    currentIdentity = await IdentityManager.getIdentity();
+    const identity = await IdentityManager.getIdentity();
+    if (identity?.published === false) {
+      pendingIdentity = identity;
+    } else {
+      currentIdentity = identity;
+    }
     updateIdentityUI();
     initializeContactsTabs();
 
@@ -456,20 +464,21 @@ async function createIdentityFromOnboarding() {
     '<span><svg class="lucide-icon animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span> Creating...';
 
   try {
-    // 1. Generate Identity (using @username as display name)
+    // 1. Generate Identity (using @username as display name), or reuse the keys
+    // from an earlier attempt that didn't finish
     const displayName = `@${username}`;
-    currentIdentity = await IdentityManager.generateIdentity(displayName);
+    pendingIdentity ??= await IdentityManager.generateIdentity(displayName);
 
     // 2. Publish Immediately
     createBtn.innerHTML =
       '<span><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span> Publishing...';
 
     const publicIdentity =
-      IdentityManager.exportPublicIdentity(currentIdentity);
+      IdentityManager.exportPublicIdentity(pendingIdentity);
 
     // Generate ownership proof (signed message proving private key ownership)
     const ownershipProof = await IdentityManager.generateOwnershipProof(
-      currentIdentity,
+      pendingIdentity,
       username,
     );
 
@@ -477,19 +486,26 @@ async function createIdentityFromOnboarding() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: currentIdentity.id,
+        id: pendingIdentity.id,
         username: username,
         encryptionPublicKey: publicIdentity.encryptionPublicKey,
         signingPublicKey: publicIdentity.signingPublicKey,
-        fingerprint: currentIdentity.fingerprint,
+        fingerprint: pendingIdentity.fingerprint,
         ownershipProof: ownershipProof,
       }),
     });
 
     if (!response.ok) {
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       throw new Error(result.error || "Failed to publish");
     }
+
+    // Only a published identity is used: others can now find it by username
+    currentIdentity = await IdentityManager.markIdentityPublished(
+      pendingIdentity,
+      displayName,
+    );
+    pendingIdentity = null;
 
     // Success - update UI and load contacts
     updateIdentityUI();
@@ -614,8 +630,9 @@ async function handleRestoreBackup(event) {
       password,
     );
 
-    // Update current identity
+    // Update current identity (the restore replaced any unpublished one)
     currentIdentity = restoredIdentity;
+    pendingIdentity = null;
 
     // Update UI
     updateIdentityUI();
@@ -1320,8 +1337,8 @@ async function executeUpload() {
       try {
         await executeStreamingUpload(file, includeLinkKey);
       } catch (streamError) {
-        // Don't fallback if user cancelled
-        if (streamError.name === "AbortError") {
+        // Don't fall back if the user cancelled or the file already uploaded
+        if (["AbortError", "MetadataError"].includes(streamError.name)) {
           throw streamError;
         }
         console.warn(
@@ -1596,16 +1613,17 @@ async function uploadMetadata(fileId, metadata, uploadToken) {
       "X-Upload-Token": uploadToken,
     },
     body: JSON.stringify(metadata),
-  });
+  }).catch(() => null);
 
-  if (!metadataResponse.ok) {
-    // Without a key in the link, recipients need the stored keys to open the file
-    if (!metadata.accessModes.includes("link")) {
-      throw new Error("Failed to store recipient keys. Please try again.");
-    }
-    console.warn(
-      "Failed to upload metadata, link-based access will still work",
+  // Without metadata the file has no expiry, signature or recipient keys, and the
+  // server deletes it, so a failure here fails the upload
+  if (!metadataResponse?.ok) {
+    const body = await metadataResponse?.json().catch(() => null);
+    const error = new Error(
+      body?.error || "Failed to save the file's details. Please try again.",
     );
+    error.name = "MetadataError"; // Already uploaded, so don't retry the upload
+    throw error;
   }
 
   return metadata;

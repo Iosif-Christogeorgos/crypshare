@@ -71,4 +71,6 @@ visitor's IP address. No page URL is sent, because referrers are disabled.
   protect against reordered or truncated chunks. Files cannot be converted from v3
   to v2, because v3 authenticates its position data.
 - An expired file stays downloadable until the next cleanup run, at most 15 minutes
-  later. Files with no metadata row are removed by the R2 lifecycle rule.
+  later. An upload whose metadata was never saved is deleted when its upload token
+  expires, within about 75 minutes of the upload, with the R2 lifecycle rule as a
+  backstop.

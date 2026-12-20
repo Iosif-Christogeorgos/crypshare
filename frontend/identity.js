@@ -174,12 +174,29 @@ export async function generateIdentity(displayName = "") {
 
     // Key fingerprint (for verification)
     fingerprint: fingerprint,
+
+    // Saved before it's published so the keys survive a failed or interrupted
+    // publish, which can be retried with them. Identities without this field
+    // (older ones and restored backups) count as published.
+    published: false,
   };
 
   // Store in IndexedDB
   await storeIdentity(identity);
 
   return identity;
+}
+
+/**
+ * Record that the public key directory accepted an identity.
+ * @param {Object} identity - The stored identity
+ * @param {string} displayName - The name it was published under
+ * @returns {Promise<Object>} The updated identity
+ */
+export async function markIdentityPublished(identity, displayName) {
+  const published = { ...identity, displayName, published: true };
+  await storeIdentity(published);
+  return published;
 }
 
 /**
