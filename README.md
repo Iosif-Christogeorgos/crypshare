@@ -13,7 +13,7 @@
   <a href="https://github.com/Iosif-Christogeorgos/crypshare/actions/workflows/ci.yml"><img src="https://github.com/Iosif-Christogeorgos/crypshare/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Architecture-Zero--Knowledge-8b5cf6.svg" alt="Zero-Knowledge">
   <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-00d4ff.svg" alt="Encryption: AES-256-GCM">
-  <img src="https://img.shields.io/badge/Node.js-22+-339933.svg" alt="Node.js 22+">
+  <img src="https://img.shields.io/badge/Node.js-22.13+-339933.svg" alt="Node.js 22.13+">
 </p>
 
 <p align="center">
@@ -57,55 +57,70 @@ A stolen database or storage bucket doesn't expose your files, and a file altere
 ## 🏗️ Architecture
 
 ```mermaid
-flowchart TB
-    subgraph Client ["🖥️ Client (Browser)"]
+flowchart LR
+    subgraph Browser ["🖥️ Browser"]
         UI[Web UI]
-        WC[WebCrypto API]
-        IDB[(IndexedDB<br/>Identity Vault)]
+        WC[WebCrypto<br/>encrypt · sign · decrypt]
+        IDB[(IndexedDB<br/>your keys + contacts)]
     end
 
-    subgraph Server ["⚙️ Backend (Node.js)"]
-        API[Express API]
-        VAL{Validation<br/>& Rate Limiting}
+    API[⚙️ Express API<br/>validation · rate limits<br/>upload tokens]
+
+    R2[(☁️ Cloudflare R2<br/>encrypted files)]
+
+    subgraph DB ["🗄️ Supabase"]
+        FILES[files<br/>metadata + expiry]
+        RECIP[file_recipients<br/>🔐 wrapped file keys]
+        PUBKEYS[public_keys<br/>username directory]
+        TOKENS[upload_tokens<br/>hashed tokens]
     end
 
-    subgraph Storage ["☁️ Cloud Infrastructure"]
-        R2[(Cloudflare R2<br/>Encrypted Blobs)]
-        SB[(Supabase<br/>Metadata + Keys)]
-    end
-
-    subgraph SB_Detail ["Supabase Tables"]
-        FILES[files<br/>Public Metadata]
-        RECIP[file_recipients<br/>🔐 Zero-Knowledge Vault]
-        PUBKEYS[public_keys<br/>Identity Directory]
-    end
-
-    UI -->|1. Select File| WC
-    WC -->|2. Generate AES Key| WC
-    WC -->|3. Encrypt File| WC
-    WC -->|4. Encrypt Key for Recipients| WC
-
-    WC -->|5. Upload Ciphertext| API
-    API --> VAL
-    VAL -->|6. Store Blob| R2
-    VAL -->|7. Store Metadata| FILES
-    VAL -->|8. Store Recipient Keys| RECIP
-
-    IDB -.->|Load Identity| WC
-    PUBKEYS -.->|Lookup Recipients| API
+    UI --- WC
+    IDB --- WC
+    WC <-->|ciphertext, wrapped keys,<br/>public keys only| API
+    API <--> R2
+    API <--> FILES
+    API <--> RECIP
+    API <--> PUBKEYS
+    API <--> TOKENS
 
     style RECIP fill:#1a1a2e,stroke:#00ff41,stroke-width:2px
     style WC fill:#1a1a2e,stroke:#00d4ff,stroke-width:2px
     style IDB fill:#1a1a2e,stroke:#8b5cf6,stroke-width:2px
 ```
 
+Private keys and file keys stay in the browser. The server only handles ciphertext, wrapped keys and public keys.
+
 ### Data Flow
 
-1. **Encryption** happens entirely in the browser using the Web Crypto API
-2. **Upload** sends only ciphertext—the server never sees plaintext
-3. **Metadata** is stored separately from encrypted blobs (defense in depth)
-4. **Recipient Keys** are stored in a segregated vault—recipients cannot see each other
-5. **Download** retrieves ciphertext, decryption happens client-side
+A Secure Share upload and download:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Sender's browser
+    participant API as Express API
+    participant R2 as Cloudflare R2
+    participant DB as Supabase
+    participant R as Recipient's browser
+
+    Note over S,DB: Earlier, the sender added the recipient by username.<br/>Their public key was fetched once and saved as a contact in IndexedDB.
+    S->>S: Generate a file key, hash and sign the file,<br/>wrap the file key for each recipient (ECDH)
+    S->>API: POST /upload-stream (encrypted chunks)
+    API->>R2: Store ciphertext
+    API->>DB: Store hashed upload token
+    API-->>S: File ID + one-time upload token
+    S->>API: POST /metadata (token, metadata, wrapped keys)
+    API->>DB: Spend token, insert files + file_recipients
+    S-->>R: Share the link
+    R->>API: GET /metadata, GET /recipient-key for its own fingerprint
+    API->>DB: Look up metadata and that one wrapped key
+    R->>API: GET /download
+    API->>R2: Fetch ciphertext
+    R->>R: Unwrap the file key, decrypt,<br/>check the signature against contacts
+```
+
+Quick Share skips the recipients and the signature: the file key goes in the link's `#` fragment, which browsers never send to the server.
 
 ---
 
@@ -189,21 +204,14 @@ R2_BUCKET_NAME=crypshare-files
 
 ### Database Setup
 
-1. Go to your Supabase SQL Editor
-2. Execute the schema file:
+Open the SQL Editor in your Supabase project, paste in the contents of `backend/schema.sql` and run it.
 
-```bash
-# The schema includes:
-# - Tables: files, file_recipients, public_keys, upload_tokens, ownership_nonces
-# - RLS Policies: Default-deny with RPC-only access
-# - Triggers: Integrity protection, auto-cleanup
-# - Functions: Secure metadata/key retrieval RPCs
-```
+The schema creates:
 
-```sql
--- Run the complete schema
-\i backend/schema.sql
-```
+- **Tables:** `files`, `file_recipients`, `public_keys`, `upload_tokens`, `ownership_nonces`
+- **Row-level security** on every table. The app only reaches the database through the server, which uses the service role key
+- **Triggers** that stop a file's hash, size, expiry and signature being changed
+- **Functions** for looking up metadata and recipient keys, and for spending upload tokens and nonces
 
 The schema can be re-run safely on an existing database, which is how to apply updates to it.
 
@@ -294,14 +302,14 @@ npm run lint         # Lint backend and frontend
 | `/upload-stream`                      | `POST`   | Upload ciphertext as a raw stream (large files)  |
 | `/download/:fileId`                   | `GET`    | Download ciphertext                              |
 | `/download/:fileId`                   | `HEAD`   | Check a file exists and get its size             |
-| `/file/:fileId`                       | `DELETE` | Delete a file (requires upload token)            |
+| `/file/:fileId`                       | `DELETE` | Delete an upload before its metadata is saved (requires upload token) |
 | `/metadata/:fileId`                   | `POST`   | Store file metadata (requires upload token)      |
 | `/metadata/:fileId`                   | `GET`    | Retrieve file metadata                           |
 | `/recipient-key/:fileId/:fingerprint` | `GET`    | Get the encrypted key for a recipient            |
 
 Files are limited to 375MB, and longer expiry times allow smaller files: 375MB for 1 hour, 250MB for 6 hours, 125MB for 24 hours, 50MB for 3 days and 25MB for 7 days. The server checks the stored size against the expiry when metadata is saved.
 
-Each upload returns a one-time upload token, used to save its metadata or delete it. Malformed metadata is rejected without using up the token. If saving fails after the token is used, or the file is too large for its expiry, the upload is deleted. An upload whose metadata isn't saved within an hour is also deleted.
+Each upload returns a one-time upload token, used either to save its metadata or to delete the upload. Malformed metadata is rejected without using up the token. If saving fails after the token is used, or the file is too large for its expiry, the upload is deleted. An upload whose metadata isn't saved within an hour is also deleted.
 
 ### Identity Operations
 
@@ -334,6 +342,7 @@ Each upload returns a one-time upload token, used to save its metadata or delete
 ├── backend/
 │   ├── server.js           # Express API server
 │   ├── schema.sql          # Complete database schema
+│   ├── .env.example        # Environment variable template
 │   ├── eslint.config.js
 │   └── tests/              # API, crypto, schema and UI tests
 ├── frontend/
@@ -343,6 +352,8 @@ Each upload returns a one-time upload token, used to save its metadata or delete
 │   ├── download.html       # Download & decrypt UI
 │   ├── crypto.js           # WebCrypto operations
 │   ├── identity.js         # Identity management
+│   ├── recipients.js       # Contacts and recipient selection
+│   ├── file-handler.js     # File selection and size limits
 │   ├── secure.js           # Secure Share logic
 │   ├── quick.js            # Quick Share logic
 │   ├── download.js         # Download logic
@@ -390,6 +401,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [Supabase](https://supabase.com) - Open source Firebase alternative
 - [Cloudflare R2](https://www.cloudflare.com/r2/) - S3-compatible object storage
 - [Lucide Icons](https://lucide.dev) - Beautiful open source icons
+- [GSAP](https://gsap.com) - Animations
 
 ---
 
