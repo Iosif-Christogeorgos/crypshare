@@ -450,6 +450,19 @@ describe("metadata", () => {
     const res = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: freshClient() });
     expect(await res.json()).toBeNull();
   });
+
+  it.each([
+    ["metadata", "get_file_metadata", `/metadata/${ALL_ZERO_ID}`],
+    ["a recipient key", "get_encrypted_key_for_recipient", `/recipient-key/${ALL_ZERO_ID}/${"ab".repeat(32)}`],
+  ])("reports a database error looking up %s as an error, not as missing", async (_name, rpc, url) => {
+    mock.failingRpcs.add(rpc);
+    try {
+      const res = await fetch(`${BASE}${url}`, { headers: freshClient() });
+      expect(res.status).toBe(500);
+    } finally {
+      mock.failingRpcs.delete(rpc);
+    }
+  });
 });
 
 describe("abandoned uploads", () => {

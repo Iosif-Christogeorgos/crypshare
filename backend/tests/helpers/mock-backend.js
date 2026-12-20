@@ -51,8 +51,9 @@ export function startMockBackend() {
     public_keys: [],
   };
   const usedNonces = new Set();
-  // Tables whose inserts fail, to test how the server handles database errors
+  // Tables whose inserts fail and RPCs that fail, to test database errors
   const failingInserts = new Set();
+  const failingRpcs = new Set();
 
   function handleRpc(name, args) {
     switch (name) {
@@ -92,6 +93,9 @@ export function startMockBackend() {
     };
 
     const rpc = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)/);
+    if (rpc && failingRpcs.has(rpc[1])) {
+      return json(500, { code: "XX000", message: "simulated failure" });
+    }
     if (rpc) return json(200, handleRpc(rpc[1], JSON.parse(body.toString() || "{}")));
 
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)/)[1];
@@ -215,6 +219,7 @@ export function startMockBackend() {
         objects,
         tables,
         failingInserts,
+        failingRpcs,
       });
     });
   });

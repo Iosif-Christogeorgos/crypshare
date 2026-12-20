@@ -152,6 +152,15 @@ async function validateDownloadLink() {
     }
   } catch (error) {
     console.error("Validation error:", error);
+    if (error instanceof DetailsUnavailableError) {
+      showInvalidLinkPage(
+        "File Details Unavailable",
+        error.status === 429
+          ? "Too many requests from your network. Please wait a few minutes, then reload this page."
+          : "This file's details, such as its signature, couldn't be loaded. Please try again in a few minutes.",
+      );
+      return;
+    }
     showInvalidLinkPage(
       "Connection Error",
       "Unable to verify file availability. Please check your connection and try again.",
@@ -160,25 +169,23 @@ async function validateDownloadLink() {
   }
 }
 
-async function fetchMetadata(fileId) {
-  try {
-    const response = await fetch(`/metadata/${encodeURIComponent(fileId)}`);
-    if (response.ok) {
-      const data = await response.json();
-      if (data) {
-        fileMetadata = data;
-      } else {
-        // Server returned null - no metadata exists (normal for link-only uploads)
-        fileMetadata = null;
-      }
-    } else {
-      console.warn("Metadata fetch returned:", response.status);
-      fileMetadata = null;
-    }
-  } catch (error) {
-    console.debug("No metadata available:", error.message);
-    fileMetadata = null;
+/**
+ * A file's details (metadata or recipient key) couldn't be loaded. Not the same as
+ * the file having none: treating it that way would show a signed file as unsigned,
+ * skip its integrity check, or tell a recipient they can't open it.
+ */
+class DetailsUnavailableError extends Error {
+  constructor(status) {
+    super(`File details request failed: ${status}`);
+    this.status = status;
   }
+}
+
+async function fetchMetadata(fileId) {
+  const response = await fetch(`/metadata/${encodeURIComponent(fileId)}`);
+  if (!response.ok) throw new DetailsUnavailableError(response.status);
+  // null when the file has no metadata (expired, or a legacy link-only upload)
+  fileMetadata = await response.json();
 }
 
 async function loadUserIdentity(retryCount = 0) {
@@ -257,22 +264,13 @@ async function fetchEncryptedKeyForRecipient() {
     return null;
   }
 
-  try {
-    // SECURITY: Normalize fingerprint to lowercase for consistent lookup
-    const normalizedFingerprint = currentIdentity.fingerprint.toLowerCase();
-    const response = await fetch(
-      `/recipient-key/${encodeURIComponent(fileId)}/${encodeURIComponent(normalizedFingerprint)}`,
-    );
-
-    if (response.ok) {
-      const data = await response.json();
-      return data; // Returns encrypted_key JSONB or null
-    }
-    return null;
-  } catch (error) {
-    console.debug("Failed to fetch recipient key:", error.message);
-    return null;
-  }
+  // SECURITY: Normalize fingerprint to lowercase for consistent lookup
+  const normalizedFingerprint = currentIdentity.fingerprint.toLowerCase();
+  const response = await fetch(
+    `/recipient-key/${encodeURIComponent(fileId)}/${encodeURIComponent(normalizedFingerprint)}`,
+  );
+  if (!response.ok) throw new DetailsUnavailableError(response.status);
+  return await response.json(); // The encrypted key, or null if not a recipient
 }
 
 /**
