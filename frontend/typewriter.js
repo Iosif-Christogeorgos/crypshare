@@ -1,6 +1,7 @@
 // =============================================================================
-// CrypShare - Typewriter Effect for Landing Page
-// Smooth, lightweight text animation
+// CrypShare landing page typewriter
+// =============================================================================
+// Types and deletes the hero phrases in turn.
 // =============================================================================
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -49,6 +50,5 @@ document.addEventListener("DOMContentLoaded", function () {
     setTimeout(type, delay);
   }
 
-  // Start typing
   setTimeout(type, 500);
 });

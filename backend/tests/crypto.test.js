@@ -18,7 +18,10 @@ function randomBytes(size) {
 
 async function encrypt(bytes, name = "report.pdf") {
   const key = await CryptoModule.generateAESKey();
-  const blob = await CryptoModule.encryptFileChunked(new File([bytes], name), key);
+  const blob = await CryptoModule.encryptFileChunked(
+    new File([bytes], name),
+    key,
+  );
   return { key, encrypted: await blob.arrayBuffer() };
 }
 
@@ -62,7 +65,11 @@ async function encryptLegacyV2(bytes, name) {
   header[1] = nameBytes.length >> 8;
   header[2] = nameBytes.length & 0xff;
   header.set(sealedName.iv, 3);
-  new DataView(header.buffer).setUint32(15, sealedName.ciphertext.length, false);
+  new DataView(header.buffer).setUint32(
+    15,
+    sealedName.ciphertext.length,
+    false,
+  );
   header.set(sealedName.ciphertext, 19);
 
   const chunks = [];
@@ -226,27 +233,32 @@ describe("tampering by a malicious server", () => {
   });
 });
 
-describe("files already stored in the old v2 format", () => {
-  it("still decrypt", async () => {
-    const bytes = randomBytes(CHUNK_SIZE * 2 + 10);
-    const { key, encrypted } = await encryptLegacyV2(bytes, "old-file.zip");
-    expect(CryptoModule.detectEncryptionFormat(encrypted)).toBe(2);
-
-    const result = await CryptoModule.decryptFileChunked(encrypted, key);
-    expect(result.filename).toBe("old-file.zip");
-    expect(new Uint8Array(result.data)).toEqual(bytes);
+describe("files in the old v2 format", () => {
+  // v2 didn't bind chunks to their position. Files expire within 7 days, so none
+  // are left, and accepting the format would only weaken the checks.
+  it("are rejected", async () => {
+    const { key, encrypted } = await encryptLegacyV2(
+      randomBytes(CHUNK_SIZE + 10),
+      "old-file.zip",
+    );
+    expect(() => CryptoModule.detectEncryptionFormat(encrypted)).toThrow();
+    await expect(
+      CryptoModule.decryptFileChunked(encrypted, key),
+    ).rejects.toThrow();
   });
 
-  it("still decrypt when streaming", async () => {
-    const bytes = randomBytes(CHUNK_SIZE + 10);
-    const { key, encrypted } = await encryptLegacyV2(bytes, "old-file.zip");
+  it("are rejected when streaming, without writing anything", async () => {
+    const { key, encrypted } = await encryptLegacyV2(
+      randomBytes(CHUNK_SIZE + 10),
+      "old-file.zip",
+    );
     stubFetchResponse(encrypted);
     const { stream, state } = memoryWritable();
 
-    const result = await CryptoModule.downloadAndDecryptToStream("/x", key, stream);
-    expect(result.filename).toBe("old-file.zip");
-    expect(state.closed).toBe(true);
-    expect(new Uint8Array(await new Blob(state.written).arrayBuffer())).toEqual(bytes);
+    await expect(
+      CryptoModule.downloadAndDecryptToStream("/x", key, stream),
+    ).rejects.toThrow();
+    expect(state.written).toEqual([]);
   });
 });
 
@@ -254,7 +266,9 @@ describe("streaming to disk", () => {
   it("writes the file and reports the same hash as hashFile", async () => {
     const bytes = randomBytes(CHUNK_SIZE * 2 + 10);
     const { key, encrypted } = await encrypt(bytes, "video.mp4");
-    const expectedHash = await CryptoModule.hashFile(new File([bytes], "video.mp4"));
+    const expectedHash = await CryptoModule.hashFile(
+      new File([bytes], "video.mp4"),
+    );
     stubFetchResponse(encrypted);
     const { stream, state } = memoryWritable();
 
@@ -273,7 +287,9 @@ describe("streaming to disk", () => {
       contentHash: expectedHash,
     });
     expect(state.closed).toBe(true);
-    expect(new Uint8Array(await new Blob(state.written).arrayBuffer())).toEqual(bytes);
+    expect(new Uint8Array(await new Blob(state.written).arrayBuffer())).toEqual(
+      bytes,
+    );
   });
 
   it("discards the output when the content hash doesn't match", async () => {
@@ -312,7 +328,10 @@ describe("streaming to disk", () => {
 
 describe("fetchEncryptedFilename", () => {
   it("reads the name from the header without downloading the rest", async () => {
-    const { key, encrypted } = await encrypt(randomBytes(CHUNK_SIZE * 3), "movie.mkv");
+    const { key, encrypted } = await encrypt(
+      randomBytes(CHUNK_SIZE * 3),
+      "movie.mkv",
+    );
     let pulls = 0;
     const bytes = new Uint8Array(encrypted);
     const body = new ReadableStream({
@@ -324,7 +343,9 @@ describe("fetchEncryptedFilename", () => {
     });
     stubFetchResponse(body);
 
-    await expect(CryptoModule.fetchEncryptedFilename("/x", key)).resolves.toBe("movie.mkv");
+    await expect(CryptoModule.fetchEncryptedFilename("/x", key)).resolves.toBe(
+      "movie.mkv",
+    );
     expect(pulls * 8).toBeLessThan(CHUNK_SIZE);
   });
 
@@ -335,9 +356,9 @@ describe("fetchEncryptedFilename", () => {
     new DataView(header.buffer).setUint32(15, 0xffffffff, false);
     stubFetchResponse(header);
 
-    await expect(CryptoModule.fetchEncryptedFilename("/x", key)).rejects.toThrow(
-      "Invalid encrypted file header",
-    );
+    await expect(
+      CryptoModule.fetchEncryptedFilename("/x", key),
+    ).rejects.toThrow("Invalid encrypted file header");
   });
 });
 
@@ -364,7 +385,10 @@ describe("recipient key exchange", () => {
     const recipient = await CryptoModule.generateECDHKeyPair();
     const stranger = await CryptoModule.generateECDHKeyPair();
 
-    const bundle = await CryptoModule.encryptKeyForRecipient(fileKey, recipient.publicKey);
+    const bundle = await CryptoModule.encryptKeyForRecipient(
+      fileKey,
+      recipient.publicKey,
+    );
     const recovered = await CryptoModule.decryptKeyWithPrivateKey(
       bundle,
       recipient.privateKey,
@@ -381,8 +405,14 @@ describe("recipient key exchange", () => {
   it("uses a new ephemeral key for every recipient bundle", async () => {
     const fileKey = await CryptoModule.generateAESKey();
     const recipient = await CryptoModule.generateECDHKeyPair();
-    const first = await CryptoModule.encryptKeyForRecipient(fileKey, recipient.publicKey);
-    const second = await CryptoModule.encryptKeyForRecipient(fileKey, recipient.publicKey);
+    const first = await CryptoModule.encryptKeyForRecipient(
+      fileKey,
+      recipient.publicKey,
+    );
+    const second = await CryptoModule.encryptKeyForRecipient(
+      fileKey,
+      recipient.publicKey,
+    );
     expect(first.ephemeralPublicKey.x).not.toBe(second.ephemeralPublicKey.x);
   });
 });
@@ -398,22 +428,33 @@ describe("file signatures", () => {
 
   it("verifies a genuine signature over the same file", async () => {
     const { keys, bundle } = await signed();
-    const result = await CryptoModule.verifyFileMetadataSignature(bundle, keys.publicKey);
+    const result = await CryptoModule.verifyFileMetadataSignature(
+      bundle,
+      keys.publicKey,
+    );
     expect(result.valid).toBe(true);
-    expect(await CryptoModule.signedMetadataMatchesFile(result.metadata, file)).toBe(true);
+    expect(
+      await CryptoModule.signedMetadataMatchesFile(result.metadata, file),
+    ).toBe(true);
   });
 
   it("rejects a signature from a different key", async () => {
     const { bundle } = await signed();
     const other = await CryptoModule.generateSigningKeyPair();
-    const result = await CryptoModule.verifyFileMetadataSignature(bundle, other.publicKey);
+    const result = await CryptoModule.verifyFileMetadataSignature(
+      bundle,
+      other.publicKey,
+    );
     expect(result.valid).toBe(false);
   });
 
   it("rejects altered signed data", async () => {
     const { keys, bundle } = await signed();
     const forged = { ...bundle, signedData: btoa('{"size":999}') };
-    const result = await CryptoModule.verifyFileMetadataSignature(forged, keys.publicKey);
+    const result = await CryptoModule.verifyFileMetadataSignature(
+      forged,
+      keys.publicKey,
+    );
     expect(result.valid).toBe(false);
   });
 
@@ -421,19 +462,36 @@ describe("file signatures", () => {
     ["content", { contentHash: "x".repeat(64) }],
     ["size", { size: 4 }],
     ["filename", { filename: "b.txt" }],
-  ])("a valid signature doesn't cover a file with a different %s", async (_name, change) => {
-    const { keys, bundle } = await signed();
-    const { metadata } = await CryptoModule.verifyFileMetadataSignature(bundle, keys.publicKey);
-    expect(
-      await CryptoModule.signedMetadataMatchesFile(metadata, { ...file, ...change }),
-    ).toBe(false);
-  });
+  ])(
+    "a valid signature doesn't cover a file with a different %s",
+    async (_name, change) => {
+      const { keys, bundle } = await signed();
+      const { metadata } = await CryptoModule.verifyFileMetadataSignature(
+        bundle,
+        keys.publicKey,
+      );
+      expect(
+        await CryptoModule.signedMetadataMatchesFile(metadata, {
+          ...file,
+          ...change,
+        }),
+      ).toBe(false);
+    },
+  );
 });
 
 describe("fingerprints", () => {
   it("doesn't depend on JWK key order", async () => {
-    const a = await CryptoModule.generateKeyFingerprint({ kty: "EC", x: "1", y: "2" });
-    const b = await CryptoModule.generateKeyFingerprint({ y: "2", x: "1", kty: "EC" });
+    const a = await CryptoModule.generateKeyFingerprint({
+      kty: "EC",
+      x: "1",
+      y: "2",
+    });
+    const b = await CryptoModule.generateKeyFingerprint({
+      y: "2",
+      x: "1",
+      kty: "EC",
+    });
     expect(a).toBe(b);
     expect(a).toMatch(/^[a-f0-9]{64}$/);
   });
@@ -446,7 +504,9 @@ describe("identity backups", () => {
     const backup = await CryptoModule.encryptBackup(secrets, "correct horse");
     expect(backup.iterations).toBe(600000);
     expect(JSON.stringify(backup)).not.toContain("secret");
-    await expect(CryptoModule.decryptBackup(backup, "correct horse")).resolves.toEqual(secrets);
+    await expect(
+      CryptoModule.decryptBackup(backup, "correct horse"),
+    ).resolves.toEqual(secrets);
   });
 
   it("rejects the wrong password", async () => {
@@ -484,13 +544,18 @@ describe("identity backups", () => {
       data: Array.from(new Uint8Array(data)),
     };
 
-    await expect(CryptoModule.decryptBackup(oldBackup, "old password")).resolves.toEqual(secrets);
+    await expect(
+      CryptoModule.decryptBackup(oldBackup, "old password"),
+    ).resolves.toEqual(secrets);
   });
 
-  it.each([[1], [1e12], ["600000"]])("refuses an iteration count of %s", async (iterations) => {
-    const backup = await CryptoModule.encryptBackup(secrets, "pw");
-    await expect(
-      CryptoModule.decryptBackup({ ...backup, iterations }, "pw"),
-    ).rejects.toThrow();
-  });
+  it.each([[1], [1e12], ["600000"]])(
+    "refuses an iteration count of %s",
+    async (iterations) => {
+      const backup = await CryptoModule.encryptBackup(secrets, "pw");
+      await expect(
+        CryptoModule.decryptBackup({ ...backup, iterations }, "pw"),
+      ).rejects.toThrow();
+    },
+  );
 });

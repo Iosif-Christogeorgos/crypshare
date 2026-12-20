@@ -1,24 +1,30 @@
 // =============================================================================
-// CrypShare - File Handler Module
+// CrypShare file selection
 // =============================================================================
-// Handles file selection, validation, and drag & drop functionality.
+// File picking, drag and drop, and the size limit for each expiry.
 // =============================================================================
 
-import { showAlert, hideAlert, formatFileSize, formatExpiryDuration } from './ui-utils.js';
+import {
+  showAlert,
+  hideAlert,
+  formatFileSize,
+  formatExpiryDuration,
+} from "./ui-utils.js";
 
-// Absolute maximum file size (used for initial file selection validation)
+// The largest file any expiry allows
 const MAX_FILE_SIZE = 375 * 1024 * 1024; // 375MB
 
 // =============================================================================
-// Dynamic File Size Limits Based on Expiration Duration
+// Size Limits
 // =============================================================================
-// Longer expiration periods = smaller max file size to manage storage
+// Files kept longer must be smaller. Must match EXPIRY_SIZE_LIMITS in
+// backend/server.js, which enforces them.
 export const EXPIRY_SIZE_LIMITS = {
-  1: 375 * 1024 * 1024,           // 1 hour: 375 MB
-  6: 250 * 1024 * 1024,           // 6 hours: 250 MB
-  24: 125 * 1024 * 1024,          // 24 hours: 125 MB
-  72: 50 * 1024 * 1024,          // 3 days: 50 MB
-  168: 25 * 1024 * 1024,          // 7 days: 25 MB
+  1: 375 * 1024 * 1024, // 1 hour: 375 MB
+  6: 250 * 1024 * 1024, // 6 hours: 250 MB
+  24: 125 * 1024 * 1024, // 24 hours: 125 MB
+  72: 50 * 1024 * 1024, // 3 days: 50 MB
+  168: 25 * 1024 * 1024, // 7 days: 25 MB
 };
 
 /**
@@ -38,20 +44,20 @@ export function getMaxFileSizeForExpiry(expiryHours) {
  */
 export function validateFileForExpiry(file, expiryHours) {
   const maxSize = getMaxFileSizeForExpiry(expiryHours);
-  
+
   if (file.size > maxSize) {
     const duration = formatExpiryDuration(expiryHours);
     return {
       valid: false,
       maxSize: maxSize,
-      message: `For ${duration} expiry, maximum file size is ${formatFileSize(maxSize)}. Your file is ${formatFileSize(file.size)}.`
+      message: `For ${duration} expiry, maximum file size is ${formatFileSize(maxSize)}. Your file is ${formatFileSize(file.size)}.`,
     };
   }
-  
+
   return {
     valid: true,
     maxSize: maxSize,
-    message: null
+    message: null,
   };
 }
 
@@ -112,7 +118,7 @@ export function initializeFileHandler(onFileSelected, options = {}) {
  */
 export function handleFileSelect(file, onValid) {
   hideAlert();
-  
+
   const fileSelected = document.getElementById("fileSelected");
   const fileName = document.getElementById("fileName");
   const fileSize = document.getElementById("fileSize");
@@ -124,18 +130,16 @@ export function handleFileSelect(file, onValid) {
     showAlert(
       "File Too Large",
       `Maximum file size is ${formatFileSize(MAX_FILE_SIZE)}. Your file is ${formatFileSize(file.size)}.`,
-      "error"
+      "error",
     );
     clearFile();
     return;
   }
 
-  // Update file input
   const dataTransfer = new DataTransfer();
   dataTransfer.items.add(file);
   fileInput.files = dataTransfer.files;
 
-  // Update UI
   fileName.textContent = file.name;
   fileSize.textContent = formatFileSize(file.size);
   fileSelected.classList.add("show");
@@ -168,14 +172,6 @@ export function getSelectedFile() {
   return fileInput?.files?.[0] || null;
 }
 
-/**
- * Get the maximum allowed file size (absolute max).
- * @returns {number} Max file size in bytes
- */
-export function getMaxFileSize() {
-  return MAX_FILE_SIZE;
-}
-
 // =============================================================================
 // Matrix Binary Rain Effect
 // =============================================================================
@@ -186,59 +182,46 @@ export function getMaxFileSize() {
  * @param {HTMLElement} dropZone - The drop zone element
  */
 function initializeBinaryRain(dropZone) {
-  // Create the rain container
-  const rainContainer = document.createElement('div');
-  rainContainer.className = 'binary-rain';
-  
+  const rainContainer = document.createElement("div");
+  rainContainer.className = "binary-rain";
+
   // Number of columns based on container width (roughly 1 column per 25px)
   const numColumns = 18;
-  
+
   for (let i = 0; i < numColumns; i++) {
-    const column = document.createElement('div');
-    column.className = 'rain-column';
-    
+    const column = document.createElement("div");
+    column.className = "rain-column";
+
     // Random animation speed for variety (but no delay - all start together)
     const duration = 1.5 + Math.random() * 2; // 1.5s to 3.5s
-    
-    column.style.setProperty('--fall-duration', `${duration}s`);
-    
+
+    column.style.setProperty("--fall-duration", `${duration}s`);
+
     // Generate random binary digits (6-12 characters per column)
     const numDigits = 6 + Math.floor(Math.random() * 7);
     for (let j = 0; j < numDigits; j++) {
-      const digit = document.createElement('span');
-      digit.textContent = Math.random() > 0.5 ? '1' : '0';
+      const digit = document.createElement("span");
+      digit.textContent = Math.random() > 0.5 ? "1" : "0";
       column.appendChild(digit);
     }
-    
+
     rainContainer.appendChild(column);
   }
-  
+
   // Insert rain container at the beginning of dropZone
   dropZone.insertBefore(rainContainer, dropZone.firstChild);
-  
+
   // Regenerate digits periodically for more dynamic effect
   setInterval(() => {
-    const columns = rainContainer.querySelectorAll('.rain-column');
-    columns.forEach(column => {
-      const spans = column.querySelectorAll('span');
-      spans.forEach(span => {
+    const columns = rainContainer.querySelectorAll(".rain-column");
+    columns.forEach((column) => {
+      const spans = column.querySelectorAll("span");
+      spans.forEach((span) => {
         // Only regenerate some digits randomly
         if (Math.random() > 0.7) {
-          span.textContent = Math.random() > 0.5 ? '1' : '0';
+          span.textContent = Math.random() > 0.5 ? "1" : "0";
         }
       });
     });
   }, 500);
 }
-
-// Default export for backward compatibility
-export default {
-  initializeFileHandler,
-  handleFileSelect,
-  clearFile,
-  getSelectedFile,
-  getMaxFileSize,
-  getMaxFileSizeForExpiry,
-  validateFileForExpiry,
-  EXPIRY_SIZE_LIMITS
-};

@@ -1,10 +1,10 @@
 // =============================================================================
-// CrypShare - Upload & Encryption Module (ES Module - Hybrid E2EE)
+// CrypShare Secure Share page
 // =============================================================================
-// Main orchestration module for file encryption and upload.
-// Delegates to specialized modules for specific concerns:
+// Encrypts a file for chosen contacts and signs it, and manages the user's
+// identity and contacts. Uses:
 // - expiry.js: Countdown timer and expiry selection
-// - recipients.js: Contact/recipient management
+// - recipients.js: Contact list and recipient selection
 // - file-handler.js: File selection and drag/drop
 // =============================================================================
 
@@ -24,12 +24,7 @@ import {
   startCountdownTimer,
   initializeExpiryDropdown,
 } from "./expiry.js";
-import {
-  getSelectedRecipients,
-  loadContacts,
-  toggleRecipient as toggleRecipientBase,
-  removeContactUI as removeContactUIBase,
-} from "./recipients.js";
+import { getSelectedRecipients, loadContacts } from "./recipients.js";
 import {
   initializeFileHandler,
   clearFile,
@@ -38,13 +33,9 @@ import {
   getMaxFileSizeForExpiry,
 } from "./file-handler.js";
 import { formatFileSize } from "./ui-utils.js";
-import {
-  hapticSuccess,
-  hapticSelection,
-  hapticHeavy,
-} from "./haptics.js";
+import { hapticSuccess, hapticSelection, hapticHeavy } from "./haptics.js";
 
-// State tracking
+// State
 let hasActiveLink = false;
 let overwriteWarningShown = false;
 let linkCopied = false;
@@ -88,16 +79,13 @@ function validateAccessConfig(options = {}) {
       "Select at least one recipient to encrypt the file for.";
   }
 
-  // Only show/hide warning UI if showWarning is true
   if (showWarning) {
     if (!isValid) {
       warningEl.classList.add("show");
 
-      // Trigger wobble animation if requested (e.g., when user tries to interact without recipients)
       if (triggerWobble) {
-        // Remove and re-add class to restart animation
         warningEl.classList.remove("wobble");
-        // Force reflow to restart animation
+        // Removing the class and forcing a reflow restarts the animation
         void warningEl.offsetWidth;
         warningEl.classList.add("wobble");
       }
@@ -125,15 +113,6 @@ function onRecipientChange() {
   validateAccessConfig();
 }
 
-// Wrappers for recipient functions that validate after changes
-function toggleRecipient(contactId, selected) {
-  toggleRecipientBase(contactId, selected, onRecipientChange);
-}
-
-function removeContactUI(contactId) {
-  removeContactUIBase(contactId, onRecipientChange);
-}
-
 // =============================================================================
 // UI Helper Functions
 // =============================================================================
@@ -146,7 +125,6 @@ function removeContactUI(contactId) {
 function validateFileForCurrentExpiry() {
   const expiryHours = getSelectedExpiryHours();
 
-  // Always update the max size hint in the drop zone
   updateMaxSizeHint(expiryHours);
 
   const file = getSelectedFile();
@@ -304,18 +282,14 @@ function initializeContactsTabs() {
 
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      // Remove active from all tabs
       tabs.forEach((t) => t.classList.remove("active"));
-      // Hide all tab contents
       Object.values(tabContents).forEach((content) => {
         if (content) content.classList.remove("active");
       });
 
-      // Activate clicked tab
       tab.classList.add("active");
       const tabName = tab.dataset.tab;
 
-      // Update sliding indicator position
       const tabsContainer = document.querySelector(".contacts-tabs");
       if (tabsContainer) {
         if (tabName === "add-new") {
@@ -339,10 +313,8 @@ function updateIdentityUI() {
   const identityPanel = document.getElementById("identityVaultPanel");
 
   if (currentIdentity) {
-    // Show fingerprint card
     identityFingerprint?.classList.remove("hidden");
 
-    // Update username display
     if (identityUsername) {
       const username = currentIdentity.displayName || "@unknown";
       identityUsername.textContent = username.startsWith("@")
@@ -350,31 +322,25 @@ function updateIdentityUI() {
         : `@${username}`;
     }
 
-    // Update fingerprint display (short 16 char version)
     if (fingerprintValue) {
       fingerprintValue.textContent =
         IdentityManager.getShortFingerprint(currentIdentity);
     }
 
-    // Remove no-identity-mode to show contacts section
     identityPanel?.classList.remove("no-identity-mode");
 
-    // Hide onboarding modal with animation
     hideIdentityOnboarding();
   } else {
-    // Hide fingerprint card
     identityFingerprint?.classList.add("hidden");
 
-    // Add no-identity-mode to hide contacts section
     identityPanel?.classList.add("no-identity-mode");
   }
 
-  // Re-validate access config after identity state change (silent - no warning shown)
   validateAccessConfig({ showWarning: false });
 }
 
 // =============================================================================
-// Identity Onboarding Modal (First-Time User Experience)
+// Identity Onboarding Modal
 // =============================================================================
 
 /**
@@ -386,22 +352,19 @@ function showIdentityOnboarding() {
 
   if (!backdrop || !modal) return;
 
-  // Prevent body scroll when modal is open (important for mobile)
+  // Lock the page behind the modal (position: fixed is needed on iOS Safari)
   document.body.style.overflow = "hidden";
-  // Fix for iOS safari - prevent background scroll
   document.body.style.position = "fixed";
   document.body.style.width = "100%";
   document.body.style.top = `-${window.scrollY}px`;
 
-  // Small delay to ensure DOM is ready and enable smooth entrance animation
   requestAnimationFrame(() => {
     backdrop.classList.add("active");
     modal.classList.add("active");
 
-    // Focus the username input (with delay for mobile keyboard)
     const usernameInput = document.getElementById("onboardingUsernameInput");
     if (usernameInput) {
-      // Longer delay on mobile to allow modal animation to complete
+      // Wait for the entrance animation on mobile before opening the keyboard
       const isMobile = window.innerWidth <= 480;
       setTimeout(() => usernameInput.focus(), isMobile ? 600 : 400);
     }
@@ -417,28 +380,24 @@ function hideIdentityOnboarding() {
 
   if (!backdrop || !modal) return;
 
-  // Blur any focused input to close mobile keyboard before animating
+  // Close the mobile keyboard before animating
   const activeElement = document.activeElement;
   if (activeElement && activeElement.tagName === "INPUT") {
     activeElement.blur();
   }
 
-  // Add closing class for exit animation
   backdrop.classList.add("closing");
   modal.classList.add("closing");
 
-  // Remove classes after animation completes and restore body scroll
   setTimeout(() => {
     backdrop.classList.remove("active", "closing");
     modal.classList.remove("active", "closing");
 
-    // Restore body scroll
     const scrollY = document.body.style.top;
     document.body.style.overflow = "";
     document.body.style.position = "";
     document.body.style.width = "";
     document.body.style.top = "";
-    // Restore scroll position
     if (scrollY) {
       window.scrollTo(0, parseInt(scrollY || "0") * -1);
     }
@@ -464,19 +423,17 @@ async function createIdentityFromOnboarding() {
     '<span><svg class="lucide-icon animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span> Creating...';
 
   try {
-    // 1. Generate Identity (using @username as display name), or reuse the keys
-    // from an earlier attempt that didn't finish
+    // Reuse keys from an earlier attempt that didn't finish publishing
     const displayName = `@${username}`;
     pendingIdentity ??= await IdentityManager.generateIdentity(displayName);
 
-    // 2. Publish Immediately
     createBtn.innerHTML =
       '<span><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></span> Publishing...';
 
     const publicIdentity =
       IdentityManager.exportPublicIdentity(pendingIdentity);
 
-    // Generate ownership proof (signed message proving private key ownership)
+    // Proves to the server that this browser holds the identity's signing key
     const ownershipProof = await IdentityManager.generateOwnershipProof(
       pendingIdentity,
       username,
@@ -507,7 +464,6 @@ async function createIdentityFromOnboarding() {
     );
     pendingIdentity = null;
 
-    // Success - update UI and load contacts
     updateIdentityUI();
     loadContacts(onRecipientChange);
     validateAccessConfig();
@@ -536,7 +492,6 @@ async function createIdentityFromOnboarding() {
 async function handleExportBackup() {
   const exportBtn = document.getElementById("exportBackupBtn");
 
-  // Prompt for password
   const password = prompt(
     "Enter a strong password to encrypt your backup.\n\n" +
       "⚠️ You'll need this password to restore your identity.\n" +
@@ -552,14 +507,12 @@ async function handleExportBackup() {
     return;
   }
 
-  // Confirm password
   const confirmPassword = prompt("Confirm your password:");
   if (password !== confirmPassword) {
     showToast("Passwords don't match ✗");
     return;
   }
 
-  // Show loading state
   if (exportBtn) {
     exportBtn.disabled = true;
     exportBtn.innerHTML = `
@@ -602,18 +555,15 @@ async function handleRestoreBackup(event) {
 
   const restoreBtn = document.getElementById("onboardingRestoreBtn");
 
-  // Prompt for password
   const password = prompt(
     "Enter the password you used when creating this backup:",
   );
 
   if (!password) {
-    // Clear file input
     event.target.value = "";
     return;
   }
 
-  // Show loading state
   if (restoreBtn) {
     restoreBtn.disabled = true;
     restoreBtn.innerHTML = `
@@ -634,7 +584,6 @@ async function handleRestoreBackup(event) {
     currentIdentity = restoredIdentity;
     pendingIdentity = null;
 
-    // Update UI
     updateIdentityUI();
     loadContacts(onRecipientChange);
     validateAccessConfig();
@@ -645,7 +594,6 @@ async function handleRestoreBackup(event) {
     console.error("Restore backup failed:", error);
     showToast(error.message || "Failed to restore backup ✗");
   } finally {
-    // Clear file input
     event.target.value = "";
 
     if (restoreBtn) {
@@ -663,7 +611,7 @@ async function handleRestoreBackup(event) {
 }
 
 // =============================================================================
-// Link Overwrite Warning Modal
+// User Search
 // =============================================================================
 
 async function searchUserByUsername() {
@@ -680,11 +628,9 @@ async function searchUserByUsername() {
     return;
   }
 
-  // Storm off animation - button flies away
   searchBtn?.classList.add("storm-off");
   searchBtn?.classList.remove("visible");
 
-  // Show loading state
   if (searchResult)
     searchResult.innerHTML = '<div class="search-loading">Searching...</div>';
 
@@ -693,7 +639,6 @@ async function searchUserByUsername() {
       `/pubkey/username/${encodeURIComponent(username)}`,
     );
 
-    // Reset storm-off animation
     searchBtn?.classList.remove("storm-off");
 
     if (!response.ok) {
@@ -709,19 +654,19 @@ async function searchUserByUsername() {
 
     const userData = await response.json();
 
-    // SECURITY: Compute fingerprint client-side - never trust server's fingerprint
+    // Show the fingerprint computed from the key, never the one the server sent
     const computedFingerprint = await CryptoModule.generateKeyFingerprint(
       userData.encryptionPublicKey,
     );
 
-    // Log mismatch for security monitoring (potential MITM detection)
     if (
       userData.fingerprint &&
       userData.fingerprint.toLowerCase() !== computedFingerprint.toLowerCase()
     ) {
       console.warn(
-        "⚠️ SECURITY WARNING: Server fingerprint mismatch for @" +
-          userData.username,
+        "The server's fingerprint for @" +
+          userData.username +
+          " does not match its key. Showing the computed one.",
         "\n  Server sent:",
         userData.fingerprint,
         "\n  Computed:   ",
@@ -729,10 +674,8 @@ async function searchUserByUsername() {
       );
     }
 
-    // Clear input on success
     searchInput.value = "";
 
-    // Display search result with CLIENT-COMPUTED fingerprint (not server's)
     searchResult.innerHTML = `
       <div class="search-result-card">
         <div class="search-result-info">
@@ -753,7 +696,6 @@ async function searchUserByUsername() {
       </div>
     `;
 
-    // Add click handler for the add button
     document
       .getElementById("addSearchResultBtn")
       ?.addEventListener("click", async () => {
@@ -784,6 +726,10 @@ async function searchUserByUsername() {
       searchResult.innerHTML = '<div class="search-error">Search failed</div>';
   }
 }
+
+// =============================================================================
+// Link Overwrite Warning Modal
+// =============================================================================
 
 function showOverwriteModal() {
   const modal = document.getElementById("linkOverwriteModal");
@@ -820,20 +766,16 @@ function confirmNewUpload() {
 // =============================================================================
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // Initialize identity panel
   await initializeIdentityPanel();
 
-  // Reveal page now that auth state is determined
+  // Reveal the page now that the identity state is known
   document.documentElement.classList.add("auth-resolved");
 
   loadContacts(onRecipientChange);
 
-  // Initialize custom expiry dropdown
   initializeExpiryDropdown();
 
-  // Initialize file handler with validation callback
   initializeFileHandler((file) => {
-    // Immediately validate file against current expiry limit
     const expiryHours = getSelectedExpiryHours();
     const validation = validateFileForExpiry(file, expiryHours);
 
@@ -842,23 +784,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Add dropzone click handler to validate recipients before allowing file selection
+  // A file can only be chosen once at least one recipient is selected
   const dropZone = document.getElementById("dropZone");
   const fileInput = document.getElementById("fileInput");
 
   dropZone?.addEventListener("click", (e) => {
-    // Check if user has selected any recipients
     const selectedRecipients = getSelectedRecipients();
     if (selectedRecipients.length === 0) {
       e.preventDefault();
       e.stopPropagation();
-      // Show the warning with wobble to grab attention
       validateAccessConfig({ triggerWobble: true });
       return false;
     }
   });
 
-  // Also block drag-and-drop if no recipients selected
   dropZone?.addEventListener(
     "drop",
     (e) => {
@@ -866,9 +805,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (selectedRecipients.length === 0) {
         e.preventDefault();
         e.stopPropagation();
-        // Clear any dragged files
         if (fileInput) fileInput.value = "";
-        // Show the warning with wobble to grab attention
         validateAccessConfig({ triggerWobble: true });
         return false;
       }
@@ -876,24 +813,22 @@ document.addEventListener("DOMContentLoaded", async () => {
     true,
   ); // Use capture phase to intercept before file-handler.js
 
-  // Expiry selector change listener (for the hidden native select, synced by custom dropdown)
+  // The hidden native select, kept in sync by the custom dropdown
   const expirySelect = document.getElementById("expirySelect");
   if (expirySelect) {
     expirySelect.addEventListener("change", updateExpiryNotice);
-    // Re-validate selected file when expiry changes
     expirySelect.addEventListener("change", validateFileForCurrentExpiry);
   }
 
   // ==========================================================================
-  // Event Listeners (replaces inline onclick handlers for strict CSP)
+  // Event listeners (the CSP blocks inline handlers)
   // ==========================================================================
 
-  // Alert close button
   document
     .getElementById("alertCloseBtn")
     ?.addEventListener("click", hideAlert);
 
-  // File management - handles both file clearing and upload cancellation
+  // Clears the file, or cancels the upload if one is running
   document.getElementById("clearFileBtn")?.addEventListener("click", () => {
     if (isUploading) {
       cancelUpload();
@@ -902,24 +837,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Access configuration checkbox
   document
     .getElementById("enableSigning")
     ?.addEventListener("change", validateAccessConfig);
 
-  // Main upload button
   document.getElementById("uploadBtn")?.addEventListener("click", processFile);
 
-  // Success view buttons
   document.getElementById("copyBtn")?.addEventListener("click", copyLink);
   document.getElementById("backBtn")?.addEventListener("click", resetToUpload);
 
-  // Onboarding modal identity creation
   document
     .getElementById("onboardingCreateBtn")
     ?.addEventListener("click", createIdentityFromOnboarding);
 
-  // Onboarding modal - Enter key to submit
   document
     .getElementById("onboardingUsernameInput")
     ?.addEventListener("keypress", (e) => {
@@ -929,14 +859,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-  // Fingerprint copy button
   document
     .getElementById("fingerprintCopyBtn")
     ?.addEventListener("click", async () => {
       const copyBtn = document.getElementById("fingerprintCopyBtn");
       if (currentIdentity && copyBtn) {
         try {
-          // Copy the full fingerprint
           await navigator.clipboard.writeText(currentIdentity.fingerprint);
           hapticSuccess(); // Feedback for successful copy
           copyBtn.classList.add("copied");
@@ -948,7 +876,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
     });
 
-  // Fingerprint tooltip tap-to-toggle (for mobile devices)
+  // Tap to toggle the fingerprint tooltip on touch screens
   const fingerprintTrigger = document.querySelector(
     ".fingerprint-tooltip-trigger",
   );
@@ -958,7 +886,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       fingerprintTrigger.classList.toggle("tooltip-active");
     });
 
-    // Close tooltip when tapping outside
     document.addEventListener("click", (e) => {
       if (!fingerprintTrigger.contains(e.target)) {
         fingerprintTrigger.classList.remove("tooltip-active");
@@ -966,24 +893,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  // Export Backup button (visible when user has identity)
   document
     .getElementById("exportBackupBtn")
     ?.addEventListener("click", handleExportBackup);
 
-  // Restore from Backup button (in onboarding modal)
   document
     .getElementById("onboardingRestoreBtn")
     ?.addEventListener("click", () => {
       document.getElementById("restoreBackupInput")?.click();
     });
 
-  // Hidden file input for restore
   document
     .getElementById("restoreBackupInput")
     ?.addEventListener("change", handleRestoreBackup);
 
-  // User directory search
   document
     .getElementById("searchUserBtn")
     ?.addEventListener("click", searchUserByUsername);
@@ -991,19 +914,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   const searchInput = document.getElementById("searchUsernameInput");
   const searchBtn = document.getElementById("searchUserBtn");
 
-  // Show/hide search button based on input length
   searchInput?.addEventListener("input", (e) => {
     const value = e.target.value.trim();
     const isValid = value.length > 2;
     searchBtn?.classList.toggle("visible", isValid);
   });
 
-  // Search on Enter key
   searchInput?.addEventListener("keypress", (e) => {
     if (e.key === "Enter") searchUserByUsername();
   });
 
-  // Local contact filter (filters saved contacts list)
+  // Filter the saved contacts list
   const filterContactsInput = document.getElementById("filterContactsInput");
   filterContactsInput?.addEventListener("input", (e) => {
     const filterValue = e.target.value.toLowerCase().trim();
@@ -1023,7 +944,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       item.style.display = matches ? "" : "none";
     });
 
-    // Update "no contacts" message visibility
     const noContacts = document.querySelector("#contactsList .no-contacts");
     const visibleContacts = document.querySelectorAll(
       "#contactsList .contact-item:not([style*='display: none'])",
@@ -1036,9 +956,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Contact management
-
-  // Modal buttons
   document
     .getElementById("modalCloseBtn")
     ?.addEventListener("click", hideOverwriteModal);
@@ -1070,7 +987,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.body.style.overflow = ""; // Restore scroll
   }
 
-  // Toggle button click
   identityToggle?.addEventListener("click", () => {
     if (identityVaultPanel?.classList.contains("mobile-open")) {
       closeIdentityPanel();
@@ -1079,25 +995,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Overlay click closes panel
   mobileOverlay?.addEventListener("click", closeIdentityPanel);
 
-  // Panel header click closes panel (for the X button on mobile)
+  // The X drawn in the right 50px of the header closes the panel on mobile
   const identityPanelHeader =
     identityVaultPanel?.querySelector(".panel-card-header");
   identityPanelHeader?.addEventListener("click", (e) => {
-    // Only close if clicking the X area (right side of header) on mobile
     if (window.innerWidth <= 480) {
       const headerRect = identityPanelHeader.getBoundingClientRect();
       const clickX = e.clientX - headerRect.left;
-      // X button is in the right 50px of the header
       if (clickX > headerRect.width - 50) {
         closeIdentityPanel();
       }
     }
   });
 
-  // Escape key closes panel
   document.addEventListener("keydown", (e) => {
     if (
       e.key === "Escape" &&
@@ -1140,7 +1052,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const deltaX = touchCurrentX - touchStartX;
         const deltaY = e.touches[0].clientY - touchStartY;
 
-        // Only start dragging if horizontal movement > vertical
+        // Only a mostly horizontal swipe drags the panel
         if (
           !isDragging &&
           Math.abs(deltaX) > 10 &&
@@ -1150,10 +1062,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           identityVaultPanel.style.transition = "none";
         }
 
-        // Only allow swiping to the right (positive deltaX)
         if (isDragging && deltaX > 0) {
           identityVaultPanel.style.transform = `translateX(${deltaX}px)`;
-          // Fade overlay based on swipe progress
           const progress = Math.min(deltaX / SWIPE_THRESHOLD, 1);
           if (mobileOverlay) {
             mobileOverlay.style.opacity = 1 - progress * 0.5;
@@ -1173,14 +1083,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         const elapsed = Date.now() - touchStartTime;
         const velocity = deltaX / elapsed;
 
-        // Restore transition
         identityVaultPanel.style.transition = "";
         identityVaultPanel.style.transform = "";
         if (mobileOverlay) {
           mobileOverlay.style.opacity = "";
         }
 
-        // Close if swiped far enough or fast enough
         if (deltaX > SWIPE_THRESHOLD || velocity > SWIPE_VELOCITY_THRESHOLD) {
           closeIdentityPanel();
         }
@@ -1189,9 +1097,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     );
   }
 });
-
-// Expose cancelUpload globally for fullscreen overlay cancel button
-// (assigned to local cancelUpload function after it's defined below)
 
 // =============================================================================
 // Main Upload Process
@@ -1221,7 +1126,6 @@ async function processFile() {
     return;
   }
 
-  // Validate file size against current expiry limit
   const expiryHours = getSelectedExpiryHours();
   const sizeValidation = validateFileForExpiry(file, expiryHours);
   if (!sizeValidation.valid) {
@@ -1234,7 +1138,7 @@ async function processFile() {
   }
 
   if (hasActiveLink && !overwriteWarningShown && !linkCopied) {
-    showOverwriteModal(file);
+    showOverwriteModal();
     return;
   }
 
@@ -1250,16 +1154,13 @@ const STREAMING_THRESHOLD = 100 * 1024 * 1024;
 function cancelUpload() {
   if (!isUploading) return;
 
-  // Abort any in-progress fetch request
   if (uploadAbortController) {
     uploadAbortController.abort();
     uploadAbortController = null;
   }
 
-  // Reset upload state
   isUploading = false;
 
-  // Reset UI
   const uploadBtn = document.getElementById("uploadBtn");
   if (uploadBtn) {
     uploadBtn.disabled = false;
@@ -1267,26 +1168,23 @@ function cancelUpload() {
       '<span><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Encrypt & Upload';
   }
 
-  // Hide progress and reset animation
   hideProgress();
   if (window.encryptionAnimator) {
     window.encryptionAnimator.reset();
   }
 
-  // Clear the file selection
   clearFile();
 
-  // Show feedback to user
   showToast("Upload cancelled ✓");
 }
 
-// Assign to window for global access from overlay cancel button
+// Global so the encryption overlay's cancel button can reach it
 window.cancelUpload = cancelUpload;
 
+// Secure Share links never contain the key: only the selected recipients can
+// unwrap it, and files are always signed
 async function executeUpload() {
   const uploadBtn = document.getElementById("uploadBtn");
-  // Secure Share always signs files and never includes key in link
-  const includeLinkKey = false;
 
   const container = document.querySelector(".container[data-state]");
   if (container) {
@@ -1309,14 +1207,11 @@ async function executeUpload() {
   uploadBtn.disabled = true;
   uploadBtn.innerHTML =
     '<span><svg class="lucide-icon animate-spin" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></span> Processing...';
-  isUploading = true; // Lock button during upload
-
-  // Create AbortController for cancellation support
+  isUploading = true;
   uploadAbortController = new AbortController();
 
-  // Start cinematic encryption animation
   if (window.encryptionAnimator && file) {
-    window.encryptionAnimator.startEncryptionSequence(file.name);
+    window.encryptionAnimator.startEncryptionSequence();
   }
 
   try {
@@ -1326,8 +1221,7 @@ async function executeUpload() {
       );
     }
 
-    // Streaming uploads require HTTP/2 (HTTPS only)
-    // On HTTP, skip directly to buffered to avoid console errors
+    // Streaming request bodies need HTTP/2, which browsers only use over HTTPS
     const isSecureContext = window.location.protocol === "https:";
     const useStreaming =
       isSecureContext &&
@@ -1336,25 +1230,25 @@ async function executeUpload() {
 
     if (useStreaming) {
       try {
-        await executeStreamingUpload(file, includeLinkKey);
+        await executeStreamingUpload(file);
       } catch (streamError) {
         // Don't fall back if the user cancelled or the file already uploaded
         if (["AbortError", "MetadataError"].includes(streamError.name)) {
           throw streamError;
         }
         console.warn(
-          "⚠️ Streaming upload failed, falling back to buffered:",
+          "Streaming upload failed, falling back to buffered:",
           streamError.message,
         );
-        await executeBufferedUpload(file, includeLinkKey);
+        await executeBufferedUpload(file);
       }
     } else {
-      await executeBufferedUpload(file, includeLinkKey);
+      await executeBufferedUpload(file);
     }
   } catch (error) {
-    // Don't show error alert if user cancelled
+    // cancelUpload() has already reset the UI
     if (error.name === "AbortError") {
-      return; // cancelUpload() already handled the UI reset
+      return;
     }
     hideProgress();
     showAlert(
@@ -1363,20 +1257,18 @@ async function executeUpload() {
       "error",
     );
   } finally {
-    isUploading = false; // Unlock button state
-    uploadAbortController = null; // Clean up controller
+    isUploading = false;
+    uploadAbortController = null;
     uploadBtn.disabled = false;
     uploadBtn.innerHTML =
       '<span><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> Encrypt & Upload';
   }
 }
 
-async function executeStreamingUpload(file, includeLinkKey) {
+async function executeStreamingUpload(file) {
   updateProgress(5, "Generating encryption key...");
   const aesKey = await CryptoModule.generateAESKey();
-  const exportedKey = await CryptoModule.exportAESKey(aesKey);
 
-  // Always compute hash for signing (secure page always signs)
   updateProgress(10, "Computing file hash for signature...");
   const originalFileHash = await CryptoModule.hashFile(file, (hashProgress) => {
     const overallProgress = 10 + Math.round(hashProgress * 0.1);
@@ -1384,12 +1276,7 @@ async function executeStreamingUpload(file, includeLinkKey) {
   });
 
   updateProgress(25, "Preparing metadata...");
-  const metadata = await prepareMetadata(
-    file,
-    originalFileHash,
-    aesKey,
-    includeLinkKey,
-  );
+  const metadata = await prepareMetadata(file, originalFileHash, aesKey);
 
   updateProgress(30, "Starting streaming upload...");
   const { stream: encryptedStream } = await CryptoModule.createEncryptedStream(
@@ -1427,20 +1314,14 @@ async function executeStreamingUpload(file, includeLinkKey) {
 
   await uploadMetadata(serverData.fileId, metadata, serverData.uploadToken);
 
-  // Don't set 100% here - triggerLockAndComplete() will handle that
+  // triggerLockAndComplete() takes the progress to 100%
   updateProgress(98, "Finalizing...");
-  const shareLink = generateShareLink(
-    serverData.fileId,
-    exportedKey.k,
-    includeLinkKey,
-  );
-  showUploadSuccess(shareLink, includeLinkKey, metadata.expiresAt);
+  showUploadSuccess(generateShareLink(serverData.fileId), metadata.expiresAt);
 }
 
-async function executeBufferedUpload(file, includeLinkKey) {
+async function executeBufferedUpload(file) {
   updateProgress(5, "Generating encryption key...");
   const aesKey = await CryptoModule.generateAESKey();
-  const exportedKey = await CryptoModule.exportAESKey(aesKey);
 
   updateProgress(10, "Encrypting file in chunks...");
   const encryptedBlob = await CryptoModule.encryptFileChunked(
@@ -1453,35 +1334,25 @@ async function executeBufferedUpload(file, includeLinkKey) {
     },
   );
 
-  // Always compute hash for signing (secure page always signs)
   updateProgress(45, "Computing file hash for signature...");
   const originalFileHash = await CryptoModule.hashFile(file);
 
   updateProgress(48, "Preparing metadata...");
-  const metadata = await prepareMetadata(
-    file,
-    originalFileHash,
-    aesKey,
-    includeLinkKey,
-  );
+  const metadata = await prepareMetadata(file, originalFileHash, aesKey);
 
   updateProgress(50, "Uploading encrypted file...");
   const formData = new FormData();
   formData.append("encryptedFile", encryptedBlob, "encrypted.bin");
 
-  // Use XMLHttpRequest for upload progress tracking
+  // XMLHttpRequest rather than fetch, because it reports upload progress
   const serverData = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/upload", true);
 
-    // Add auth headers if needed (Supabase/R2 might need special headers but here we use our backend proxy)
-    // xhr.setRequestHeader("Content-Type", "multipart/form-data"); // Browser sets this automatically with boundary
-
-    // Upload progress handler
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         const percentComplete = event.loaded / event.total;
-        // Upload phase is 50% -> 85% of total progress
+        // The upload covers 50-85% of the progress bar
         const overallProgress = 50 + Math.round(percentComplete * 35);
         updateProgress(
           overallProgress,
@@ -1511,7 +1382,6 @@ async function executeBufferedUpload(file, includeLinkKey) {
     xhr.onerror = () => reject(new Error("Network error during upload"));
     xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
 
-    // Link abort controller
     if (uploadAbortController) {
       uploadAbortController.signal.addEventListener("abort", () => xhr.abort());
     }
@@ -1525,25 +1395,19 @@ async function executeBufferedUpload(file, includeLinkKey) {
 
   await uploadMetadata(serverData.fileId, metadata, serverData.uploadToken);
 
-  // Don't set 100% here - triggerLockAndComplete() will handle that
+  // triggerLockAndComplete() takes the progress to 100%
   updateProgress(98, "Finalizing...");
-  const shareLink = generateShareLink(
-    serverData.fileId,
-    exportedKey.k,
-    includeLinkKey,
-  );
-  showUploadSuccess(shareLink, includeLinkKey, metadata.expiresAt);
+  showUploadSuccess(generateShareLink(serverData.fileId), metadata.expiresAt);
 }
 
-async function prepareMetadata(file, contentHash, aesKey, includeLinkKey) {
+async function prepareMetadata(file, contentHash, aesKey) {
   const expiryHours = getSelectedExpiryHours();
   const expiresAt = Date.now() + expiryHours * 60 * 60 * 1000;
   const selectedRecipients = getSelectedRecipients();
 
   const metadata = {
     version: 2,
-    // NOTE: filename intentionally omitted - it's encrypted in the file blob header
-    // Storing it here would break zero-knowledge architecture
+    // No filename: it's encrypted inside the file itself
     size: file.size,
     contentHash: contentHash,
     timestamp: new Date().toISOString(),
@@ -1577,11 +1441,6 @@ async function prepareMetadata(file, contentHash, aesKey, includeLinkKey) {
     }
   }
 
-  if (includeLinkKey) {
-    metadata.accessModes.push("link");
-  }
-
-  // Always sign on secure page when user has identity
   if (currentIdentity) {
     const loadedIdentity =
       await IdentityManager.loadIdentityKeys(currentIdentity);
@@ -1630,26 +1489,16 @@ async function uploadMetadata(fileId, metadata, uploadToken) {
   return metadata;
 }
 
-function generateShareLink(fileId, keyString, includeLinkKey) {
-  if (includeLinkKey) {
-    return `${window.location.origin}/download?id=${encodeURIComponent(
-      fileId,
-    )}#${keyString}`;
-  } else {
-    return `${window.location.origin}/download?id=${encodeURIComponent(
-      fileId,
-    )}`;
-  }
+function generateShareLink(fileId) {
+  return `${window.location.origin}/download?id=${encodeURIComponent(fileId)}`;
 }
 
-async function showUploadSuccess(shareLink, includeLinkKey, expiresAt) {
-  // Trigger the lock closing animation and wait for it to complete
-  // This ensures the overlay hides at exactly the right moment
+async function showUploadSuccess(shareLink, expiresAt) {
+  // Wait for the lock animation to finish so the overlay hides at the right moment
   if (window.encryptionAnimator) {
     await window.encryptionAnimator.triggerLockAndComplete();
   }
 
-  // Now show the success view immediately (animation just finished)
   hideProgress();
   showShareLink(shareLink);
 
@@ -1657,35 +1506,21 @@ async function showUploadSuccess(shareLink, includeLinkKey, expiresAt) {
     startCountdownTimer(expiresAt);
   }
 
-  // Signing is always enabled on secure page when user has identity
-  const enableSigning = !!currentIdentity;
-
-  showUploadStatusBadges(
-    includeLinkKey,
-    getSelectedRecipients().length,
-    enableSigning && currentIdentity,
-  );
-  showShareModeInfo(includeLinkKey, getSelectedRecipients().length);
-  showSignatureStatusInfo(enableSigning, currentIdentity);
-  updateSecurityWarning(includeLinkKey);
+  const recipientCount = getSelectedRecipients().length;
+  showUploadStatusBadges(recipientCount, !!currentIdentity);
+  showShareModeInfo(recipientCount);
+  showSignatureStatusInfo(currentIdentity);
+  updateSecurityWarning();
 }
 
-function showShareModeInfo(hasLinkKey, recipientCount) {
+function showShareModeInfo(recipientCount) {
   const infoEl = document.getElementById("shareModeInfo");
   if (!infoEl) return;
 
   let message;
   let icon;
 
-  if (hasLinkKey && recipientCount > 0) {
-    icon =
-      '<svg class="lucide-icon inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>';
-    message = `Hybrid access: Anyone with link can decrypt + ${recipientCount} identity recipient(s)`;
-  } else if (hasLinkKey) {
-    icon =
-      '<svg class="lucide-icon inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-    message = "Link-based access: Anyone with this link can decrypt the file";
-  } else if (recipientCount > 0) {
+  if (recipientCount > 0) {
     icon =
       '<svg class="lucide-icon inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
     message = `Identity-only access: Only ${recipientCount} selected recipient(s) can decrypt`;
@@ -1699,7 +1534,7 @@ function showShareModeInfo(hasLinkKey, recipientCount) {
   infoEl.classList.add("show");
 }
 
-function showUploadStatusBadges(hasLinkKey, recipientCount, isSigned) {
+function showUploadStatusBadges(recipientCount, isSigned) {
   const container = document.getElementById("uploadStatusBadges");
   if (!container) return;
 
@@ -1723,11 +1558,11 @@ function showUploadStatusBadges(hasLinkKey, recipientCount, isSigned) {
   }
 }
 
-function showSignatureStatusInfo(enableSigning, identity) {
+function showSignatureStatusInfo(identity) {
   const infoEl = document.getElementById("signatureStatusInfo");
   if (!infoEl) return;
 
-  if (enableSigning && identity) {
+  if (identity) {
     const shortFingerprint = identity.fingerprint
       .substring(0, 16)
       .toUpperCase();
@@ -1747,74 +1582,30 @@ function showSignatureStatusInfo(enableSigning, identity) {
       </div>
     `;
     infoEl.classList.add("show");
-  } else if (enableSigning && !identity) {
-    infoEl.innerHTML = `
-      <div class="sig-status sig-warning">
-        <div class="sig-warning-badge">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <path d="M12 9v4m0 4h.01"/>
-            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-          </svg>
-        </div>
-        <div class="sig-content">
-          <span class="sig-detail">Signature Skipped</span>
-          <span class="sig-note">No identity configured. Create an identity to sign files.</span>
-        </div>
-      </div>
-    `;
-    infoEl.classList.add("show");
   } else {
     infoEl.classList.remove("show");
     infoEl.innerHTML = "";
   }
 }
 
-function updateSecurityWarning(hasLinkKey) {
+function updateSecurityWarning() {
   const warningEl = document.getElementById("securityWarning");
   if (!warningEl) return;
 
-  if (hasLinkKey) {
-    warningEl.innerHTML = `
-      <div class="spw-header">
-        <span class="spw-indicator">▶</span>
-        <span class="spw-title">LINK CONTAINS DECRYPTION KEY</span>
-      </div>
-      <p class="spw-instruction">
-        This link includes the encryption key. Anyone with the link can decrypt and download the file.
-      </p>
-      <div class="spw-critical-box">
-        <span class="spw-warning-icon"><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
-        <span class="spw-warning-text">
-          <strong>SECURITY NOTE:</strong> Share only via trusted, secure channels. 
-          Avoid public forums or group chats.
-        </span>
-      </div>
-    `;
-  } else {
-    warningEl.innerHTML = `
-      <div class="spw-header">
-        <span class="spw-indicator">▶</span>
-        <span class="spw-title">IDENTITY-ONLY ACCESS</span>
-      </div>
-      <p class="spw-instruction">
-        This link does not contain the decryption key. Only selected recipients with matching identities can decrypt.
-      </p>
-      <div class="spw-success-box">
-        <span class="spw-success-icon"><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
-        <span class="spw-success-text">
-          <strong>ENHANCED SECURITY:</strong> Even if the link is intercepted, 
-          the file cannot be decrypted without the recipient's private key.
-        </span>
-      </div>
-    `;
-  }
+  warningEl.innerHTML = `
+    <div class="spw-header">
+      <span class="spw-indicator">▶</span>
+      <span class="spw-title">IDENTITY-ONLY ACCESS</span>
+    </div>
+    <p class="spw-instruction">
+      This link does not contain the decryption key. Only selected recipients with matching identities can decrypt.
+    </p>
+    <div class="spw-success-box">
+      <span class="spw-success-icon"><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+      <span class="spw-success-text">
+        <strong>ENHANCED SECURITY:</strong> Even if the link is intercepted,
+        the file cannot be decrypted without the recipient's private key.
+      </span>
+    </div>
+  `;
 }
-
-// =============================================================================
-// Global Function Exports (only for dynamically generated HTML)
-// =============================================================================
-// These remain global because recipients.js generates HTML with onclick handlers
-// for dynamically added contact items. The static HTML now uses addEventListener.
-
-window.toggleRecipient = toggleRecipient;
-window.removeContactUI = removeContactUI;

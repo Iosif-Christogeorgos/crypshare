@@ -15,7 +15,7 @@ Files are encrypted in the browser before upload, so the server stores only ciph
 | Attacker                                 | Can't do                                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Someone who steals the database or files | Read file contents, filenames or file keys                                                |
-| A server operator altering stored files  | Change, reorder, cut or extend a file without decryption failing (format v3)              |
+| A server operator altering stored files  | Change, reorder, cut or extend a file without decryption failing                          |
 | A file uploader                          | Appear as one of your contacts: a signature only confirms a sender whose key you've saved |
 | Anyone on the internet                   | Take over a registered identity: updates require its registered signing key               |
 
@@ -67,9 +67,6 @@ visitor's IP address. No page URL is sent, because referrers are disabled.
 - ECDH shared secrets are used directly as AES keys, without HKDF. Each recipient
   bundle uses a fresh ephemeral key, so this isn't a known practical weakness, but
   changing it needs a key-bundle format version.
-- Files stored in the older v2 format are still accepted until they expire. v2 doesn't
-  protect against reordered or truncated chunks. Files cannot be converted from v3
-  to v2, because v3 authenticates its position data.
 - An expired file stays downloadable until the next cleanup run, at most 15 minutes
   later. An upload whose metadata was never saved is deleted when its upload token
   expires, within about 75 minutes of the upload, with the R2 lifecycle rule as a

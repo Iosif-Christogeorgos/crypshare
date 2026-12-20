@@ -1,13 +1,9 @@
 // =============================================================================
-// CrypShare - Identity Management Module (ES Module)
+// CrypShare identity and contacts
 // =============================================================================
-// Manages user identity (key pairs) with secure local storage using IndexedDB.
-//
-// SECURITY PRINCIPLES:
-// - Private keys NEVER leave the client
-// - Keys are stored in IndexedDB (not localStorage for security)
-// - Public keys can be exported/shared
-// - Identity is optional (link-based sharing still works without identity)
+// Keeps the user's key pairs and contacts in IndexedDB. Private keys never
+// leave the browser; only public keys are published. An identity is only
+// needed for Secure Share.
 // =============================================================================
 
 import * as CryptoModule from "./crypto.js";
@@ -127,7 +123,6 @@ async function retrieveIdentity() {
  * @returns {Promise<Object>} The generated identity
  */
 export async function generateIdentity(displayName = "") {
-  // Generate ECDH key pair (for key exchange / decryption)
   const ecdhKeyPair = await CryptoModule.generateECDHKeyPair();
   const ecdhPublicKeyJWK = await CryptoModule.exportECDHPublicKey(
     ecdhKeyPair.publicKey,
@@ -136,7 +131,6 @@ export async function generateIdentity(displayName = "") {
     ecdhKeyPair.privateKey,
   );
 
-  // Generate ECDSA key pair (for signing)
   const signingKeyPair = await CryptoModule.generateSigningKeyPair();
   const signingPublicKeyJWK = await CryptoModule.exportSigningPublicKey(
     signingKeyPair.publicKey,
@@ -145,16 +139,13 @@ export async function generateIdentity(displayName = "") {
     signingKeyPair.privateKey,
   );
 
-  // Generate fingerprint from ECDH public key
   const fingerprint =
     await CryptoModule.generateKeyFingerprint(ecdhPublicKeyJWK);
 
-  // SECURITY: Derive ID from fingerprint (first 32 chars)
-  // This cryptographically binds the ID to the encryption public key,
-  // preventing ID hijacking attacks where an attacker could claim another user's ID
+  // The ID is the start of the fingerprint, which ties it to the encryption key,
+  // so nobody can claim another user's ID
   const id = fingerprint.slice(0, 32);
 
-  // Create identity object
   const identity = {
     id: id,
     displayName: displayName || `User-${fingerprint.substring(0, 8)}`,
@@ -181,7 +172,6 @@ export async function generateIdentity(displayName = "") {
     published: false,
   };
 
-  // Store in IndexedDB
   await storeIdentity(identity);
 
   return identity;
@@ -280,33 +270,29 @@ export async function getLoadedIdentity() {
 export async function generateOwnershipProof(identity, username) {
   const timestamp = new Date().toISOString();
 
-  // Generate a cryptographically secure random nonce (32 bytes = 64 hex chars)
   const nonceArray = new Uint8Array(32);
   crypto.getRandomValues(nonceArray);
   const nonce = Array.from(nonceArray)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 
-  // Message format: id:username:timestamp:nonce (nonce added for replay protection)
+  // The server checks the timestamp and rejects a nonce it has seen before
   const message = `${identity.id}:${username.toLowerCase().trim()}:${timestamp}:${nonce}`;
   const messageBuffer = new TextEncoder().encode(message);
 
-  // Get the signing private key (must be a CryptoKey, not JWK)
   let signingPrivateKey = identity.signing.privateKey;
 
-  // If it's a JWK, import it first
+  // Stored identities hold JWKs, which need importing before signing
   if (signingPrivateKey.kty) {
     signingPrivateKey =
       await CryptoModule.importSigningPrivateKey(signingPrivateKey);
   }
 
-  // Sign the message
   const signatureBuffer = await CryptoModule.sign(
     messageBuffer,
     signingPrivateKey,
   );
 
-  // Convert to base64 for transmission
   const signature = btoa(
     String.fromCharCode(...new Uint8Array(signatureBuffer)),
   );
@@ -435,33 +421,33 @@ export async function addContact(publicIdentity) {
     );
   }
 
-  // SECURITY: Compute fingerprint client-side from the public key
-  // Never trust the fingerprint string sent by the server (MITM protection)
+  // Compute the fingerprint here rather than trusting the one that came with
+  // the key, which the server or a shared file could have altered
   const computedFingerprint = await CryptoModule.generateKeyFingerprint(
     publicIdentity.encryptionPublicKey,
   );
 
-  // Log if server's fingerprint doesn't match (potential MITM attack detection)
   if (
     publicIdentity.fingerprint &&
     publicIdentity.fingerprint.toLowerCase() !==
       computedFingerprint.toLowerCase()
   ) {
     console.warn(
-      "⚠️ SECURITY WARNING: Server fingerprint does not match computed fingerprint!",
+      "The fingerprint sent with this key does not match it. Using the computed one.",
       "\n  Server sent:",
       publicIdentity.fingerprint,
       "\n  Computed:   ",
       computedFingerprint,
     );
-    // We still use the computed fingerprint, not the server's
   }
 
   // IDs are derived from the encryption key (see generateIdentity), so a mismatch
   // means the identity was altered. It would also let a different key take over an
   // existing contact's entry.
   if (publicIdentity.id !== computedFingerprint.slice(0, 32)) {
-    throw new Error("This identity's ID doesn't match its key, so it can't be trusted.");
+    throw new Error(
+      "This identity's ID doesn't match its key, so it can't be trusted.",
+    );
   }
 
   // Try to import the keys to validate they work
@@ -472,7 +458,6 @@ export async function addContact(publicIdentity) {
     throw new Error("Failed to validate public keys: " + importError.message);
   }
 
-  // Store contact with CLIENT-COMPUTED fingerprint (not server's)
   const verifiedContact = {
     ...publicIdentity,
     fingerprint: computedFingerprint, // Override with computed value
@@ -480,7 +465,6 @@ export async function addContact(publicIdentity) {
 
   const contacts = await getContacts();
 
-  // Check if contact already exists
   const existingIndex = contacts.findIndex((c) => c.id === verifiedContact.id);
   if (existingIndex >= 0) {
     // A registered identity's keys never change, so different keys here mean the
@@ -560,13 +544,10 @@ export function getShortFingerprint(identity) {
 }
 
 // ===========================================================================
-// Identity Backup & Recovery (Encrypted Client-Side)
+// Identity Backup & Recovery
 // ===========================================================================
-// Provides "Safety Deposit Box" functionality for identity recovery.
-// The backup file is encrypted with a user-provided password - the server
-// never sees the keys or password (maintains zero-knowledge architecture).
-//
-// Backup includes: identity keys, profile info, and contacts.
+// Backups hold the identity's keys, profile and contacts, encrypted in the
+// browser with the user's password. The server never sees either.
 // ===========================================================================
 
 const BACKUP_VERSION = 1;
@@ -589,16 +570,13 @@ export async function exportIdentityBackup(password) {
     throw new Error("Backup password must be at least 8 characters.");
   }
 
-  // Retrieve current identity
   const identity = await retrieveIdentity();
   if (!identity) {
     throw new Error("No identity found to backup.");
   }
 
-  // Retrieve contacts
   const contacts = await getContacts();
 
-  // Build backup data structure
   const backupData = {
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -620,13 +598,11 @@ export async function exportIdentityBackup(password) {
     contacts: contacts,
   };
 
-  // Encrypt with user password
   const encryptedBackup = await CryptoModule.encryptBackup(
     backupData,
     password,
   );
 
-  // Create and trigger download
   const blob = new Blob([JSON.stringify(encryptedBackup, null, 2)], {
     type: "application/json",
   });
@@ -659,7 +635,6 @@ export async function importIdentityBackup(file, password) {
     throw new Error("Backup password is required.");
   }
 
-  // Read file content
   const text = await file.text();
   let encryptedBackup;
   try {
@@ -668,12 +643,10 @@ export async function importIdentityBackup(file, password) {
     throw new Error("Invalid backup file format. File must be valid JSON.");
   }
 
-  // Validate structure
   if (!encryptedBackup.salt || !encryptedBackup.iv || !encryptedBackup.data) {
     throw new Error("Invalid backup file structure. Missing required fields.");
   }
 
-  // Decrypt with password
   const backupData = await CryptoModule.decryptBackup(
     encryptedBackup,
     password,
@@ -729,7 +702,6 @@ export async function importIdentityBackup(file, password) {
     );
   }
 
-  // Restore identity to IndexedDB
   const restoredIdentity = {
     id: backupData.identity.id,
     displayName: backupData.identity.displayName,
@@ -747,12 +719,9 @@ export async function importIdentityBackup(file, password) {
 
   await storeIdentity(restoredIdentity);
 
-  // Restore contacts if present
   if (backupData.contacts && Array.isArray(backupData.contacts)) {
     await storeContacts(backupData.contacts);
   }
 
   return restoredIdentity;
 }
-
-// Default export removed in favor of named imports

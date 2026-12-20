@@ -8,7 +8,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startMockBackend } from "./helpers/mock-backend.js";
 
-const backendDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const backendDir = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 const frontendDir = path.join(backendDir, "../frontend");
 const PORT = 39872;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -32,7 +35,11 @@ function freshClient() {
 function postJson(url, body, headers = {}) {
   return fetch(`${BASE}${url}`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...freshClient(), ...headers },
+    headers: {
+      "content-type": "application/json",
+      ...freshClient(),
+      ...headers,
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -66,9 +73,11 @@ function fingerprintOf(jwk) {
 
 async function createIdentity() {
   const subtle = globalThis.crypto.subtle;
-  const ecdh = await subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
-    "deriveKey",
-  ]);
+  const ecdh = await subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveKey"],
+  );
   const signing = await subtle.generateKey(
     { name: "ECDSA", namedCurve: "P-256" },
     true,
@@ -91,7 +100,9 @@ async function registerRequest(identity, username, signingIdentity = identity) {
   const signature = await globalThis.crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     signingIdentity.signingPrivateKey,
-    new TextEncoder().encode(`${identity.id}:${username}:${timestamp}:${nonce}`),
+    new TextEncoder().encode(
+      `${identity.id}:${username}:${timestamp}:${nonce}`,
+    ),
   );
   return {
     id: identity.id,
@@ -109,11 +120,20 @@ async function registerRequest(identity, username, signingIdentity = identity) {
 
 beforeAll(async () => {
   mock = await startMockBackend();
-  const hourFromNow = (hours) => new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  const hourFromNow = (hours) =>
+    new Date(Date.now() + hours * 3600 * 1000).toISOString();
   mock.objects.set(ABANDONED_ID, Buffer.from("abandoned"));
-  mock.tables.upload_tokens.push({ file_id: ABANDONED_ID, token_hash: "x", expires_at: hourFromNow(-1) });
+  mock.tables.upload_tokens.push({
+    file_id: ABANDONED_ID,
+    token_hash: "x",
+    expires_at: hourFromNow(-1),
+  });
   mock.objects.set(IN_PROGRESS_ID, Buffer.from("in progress"));
-  mock.tables.upload_tokens.push({ file_id: IN_PROGRESS_ID, token_hash: "y", expires_at: hourFromNow(1) });
+  mock.tables.upload_tokens.push({
+    file_id: IN_PROGRESS_ID,
+    token_hash: "y",
+    expires_at: hourFromNow(1),
+  });
   server = spawn(process.execPath, ["server.js"], {
     cwd: backendDir,
     env: {
@@ -143,11 +163,14 @@ afterAll(async () => {
 });
 
 describe("static pages", () => {
-  it.each(["/", "/quick", "/secure", "/download"])("serves %s", async (page) => {
-    const res = await fetch(`${BASE}${page}`, { headers: freshClient() });
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("text/html");
-  });
+  it.each(["/", "/quick", "/secure", "/download"])(
+    "serves %s",
+    async (page) => {
+      const res = await fetch(`${BASE}${page}`, { headers: freshClient() });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+    },
+  );
 
   it.each(["index.html", "quick.html", "secure.html", "download.html"])(
     "%s only references files that exist",
@@ -156,7 +179,9 @@ describe("static pages", () => {
       const refs = [...html.matchAll(/(?:src|href)="([^"#]+)"/g)]
         .map((match) => match[1])
         .filter((ref) => !/^(https?:|mailto:|data:)/.test(ref))
-        .filter((ref) => !["/", "/quick", "/secure", "/download"].includes(ref));
+        .filter(
+          (ref) => !["/", "/quick", "/secure", "/download"].includes(ref),
+        );
 
       for (const ref of refs) {
         expect(fs.existsSync(path.join(frontendDir, ref)), ref).toBe(true);
@@ -217,7 +242,9 @@ describe("upload and download", () => {
     expect(head.status).toBe(200);
     expect(head.headers.get("content-length")).toBe(String(bytes.length));
 
-    const res = await fetch(`${BASE}/download/${fileId}`, { headers: freshClient() });
+    const res = await fetch(`${BASE}/download/${fileId}`, {
+      headers: freshClient(),
+    });
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
@@ -226,14 +253,18 @@ describe("upload and download", () => {
     const { fileId, size } = await uploadStream(bytes);
     expect(size).toBe(bytes.length);
 
-    const res = await fetch(`${BASE}/download/${fileId}`, { headers: freshClient() });
+    const res = await fetch(`${BASE}/download/${fileId}`, {
+      headers: freshClient(),
+    });
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   }, 30000);
 
   it("round-trips a small streamed upload", async () => {
     const bytes = crypto.randomBytes(10240);
     const { fileId } = await uploadStream(bytes);
-    const res = await fetch(`${BASE}/download/${fileId}`, { headers: freshClient() });
+    const res = await fetch(`${BASE}/download/${fileId}`, {
+      headers: freshClient(),
+    });
     expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
@@ -285,7 +316,9 @@ describe("upload and download", () => {
   });
 
   it("only lets the uploader delete a file", async () => {
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(64));
+    const { fileId, uploadToken } = await uploadMultipart(
+      crypto.randomBytes(64),
+    );
 
     const noToken = await fetch(`${BASE}/file/${fileId}`, {
       method: "DELETE",
@@ -324,11 +357,17 @@ describe("metadata", () => {
     ...overrides,
   });
   const headStatus = async (fileId) =>
-    (await fetch(`${BASE}/download/${fileId}`, { method: "HEAD", headers: freshClient() }))
-      .status;
+    (
+      await fetch(`${BASE}/download/${fileId}`, {
+        method: "HEAD",
+        headers: freshClient(),
+      })
+    ).status;
 
   it("stores metadata once and keeps recipient keys out of it", async () => {
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    const { fileId, uploadToken } = await uploadMultipart(
+      crypto.randomBytes(16),
+    );
 
     const noToken = await postJson(`/metadata/${fileId}`, metadata());
     expect(noToken.status).toBe(401);
@@ -362,44 +401,69 @@ describe("metadata", () => {
     ["non-numeric size", { size: "big" }],
     ["malformed content hash", { contentHash: "<b>nope</b>" }],
     ["encryptedKeys that isn't a list", { encryptedKeys: "nope" }],
-    ["recipient key without fingerprint", { encryptedKeys: [{ encryptedKey: "x" }] }],
+    [
+      "recipient key without fingerprint",
+      { encryptedKeys: [{ encryptedKey: "x" }] },
+    ],
     ["plaintext key", { aesKey: "secret" }],
     [
       "the same recipient twice",
-      { encryptedKeys: [recipientKey, { ...recipientKey, recipientFingerprint: fingerprint }] },
+      {
+        encryptedKeys: [
+          recipientKey,
+          { ...recipientKey, recipientFingerprint: fingerprint },
+        ],
+      },
     ],
-  ])("rejects %s without spending the upload token", async (_name, overrides) => {
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
-    const res = await postJson(`/metadata/${fileId}`, metadata(overrides), {
-      "x-upload-token": uploadToken,
-    });
-    expect(res.status).toBe(400);
+  ])(
+    "rejects %s without spending the upload token",
+    async (_name, overrides) => {
+      const { fileId, uploadToken } = await uploadMultipart(
+        crypto.randomBytes(16),
+      );
+      const res = await postJson(`/metadata/${fileId}`, metadata(overrides), {
+        "x-upload-token": uploadToken,
+      });
+      expect(res.status).toBe(400);
 
-    const retry = await postJson(`/metadata/${fileId}`, metadata(), {
-      "x-upload-token": uploadToken,
-    });
-    expect(retry.status).toBe(201);
-  });
+      const retry = await postJson(`/metadata/${fileId}`, metadata(), {
+        "x-upload-token": uploadToken,
+      });
+      expect(retry.status).toBe(201);
+    },
+  );
 
   it("enforces the size limit of the chosen expiry, allowing for encryption overhead", async () => {
     // 25MB of file encrypts to 400 chunks of 32 bytes overhead plus a header
-    const atLimit = await uploadStream(new Uint8Array(25 * MB + 400 * 32 + 100));
-    const ok = await postJson(`/metadata/${atLimit.fileId}`, metadata({ expiryHours: 168 }), {
-      "x-upload-token": atLimit.uploadToken,
-    });
+    const atLimit = await uploadStream(
+      new Uint8Array(25 * MB + 400 * 32 + 100),
+    );
+    const ok = await postJson(
+      `/metadata/${atLimit.fileId}`,
+      metadata({ expiryHours: 168 }),
+      {
+        "x-upload-token": atLimit.uploadToken,
+      },
+    );
     expect(ok.status).toBe(201);
 
     const tooBig = await uploadStream(new Uint8Array(26 * MB));
-    const res = await postJson(`/metadata/${tooBig.fileId}`, metadata({ expiryHours: 168 }), {
-      "x-upload-token": tooBig.uploadToken,
-    });
+    const res = await postJson(
+      `/metadata/${tooBig.fileId}`,
+      metadata({ expiryHours: 168 }),
+      {
+        "x-upload-token": tooBig.uploadToken,
+      },
+    );
     expect(res.status).toBe(413);
     expect((await res.json()).error).toContain("25MB");
     expect(await headStatus(tooBig.fileId)).toBe(404);
   }, 30000);
 
   it("discards the upload instead of reporting success when recipient keys can't be stored", async () => {
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    const { fileId, uploadToken } = await uploadMultipart(
+      crypto.randomBytes(16),
+    );
     mock.failingInserts.add("file_recipients");
     try {
       const res = await postJson(`/metadata/${fileId}`, metadata(), {
@@ -411,17 +475,23 @@ describe("metadata", () => {
     }
 
     expect(await headStatus(fileId)).toBe(404);
-    const stored = await fetch(`${BASE}/metadata/${fileId}`, { headers: freshClient() });
+    const stored = await fetch(`${BASE}/metadata/${fileId}`, {
+      headers: freshClient(),
+    });
     expect(await stored.json()).toBeNull();
   });
 
   it("doesn't let viewing download pages block finishing an upload", async () => {
     const client = freshClient();
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    const { fileId, uploadToken } = await uploadMultipart(
+      crypto.randomBytes(16),
+    );
     for (let i = 0; i < 50; i++) {
       await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: client });
     }
-    const blocked = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: client });
+    const blocked = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, {
+      headers: client,
+    });
     expect(blocked.status).toBe(429);
 
     const res = await postJson(`/metadata/${fileId}`, metadata(), {
@@ -432,7 +502,9 @@ describe("metadata", () => {
   });
 
   it("stores the validated expiry instead of what the uploader sent", async () => {
-    const { fileId, uploadToken } = await uploadMultipart(crypto.randomBytes(16));
+    const { fileId, uploadToken } = await uploadMultipart(
+      crypto.randomBytes(16),
+    );
     const before = Date.now();
     await postJson(
       `/metadata/${fileId}`,
@@ -443,26 +515,37 @@ describe("metadata", () => {
       await fetch(`${BASE}/metadata/${fileId}`, { headers: freshClient() })
     ).json();
     expect(stored.expiryHours).toBe(1);
-    expect(stored.expiresAt).toBeGreaterThanOrEqual(before + 60 * 60 * 1000 - 1000);
+    expect(stored.expiresAt).toBeGreaterThanOrEqual(
+      before + 60 * 60 * 1000 - 1000,
+    );
   });
 
   it("returns null for unknown files", async () => {
-    const res = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, { headers: freshClient() });
+    const res = await fetch(`${BASE}/metadata/${ALL_ZERO_ID}`, {
+      headers: freshClient(),
+    });
     expect(await res.json()).toBeNull();
   });
 
   it.each([
     ["metadata", "get_file_metadata", `/metadata/${ALL_ZERO_ID}`],
-    ["a recipient key", "get_encrypted_key_for_recipient", `/recipient-key/${ALL_ZERO_ID}/${"ab".repeat(32)}`],
-  ])("reports a database error looking up %s as an error, not as missing", async (_name, rpc, url) => {
-    mock.failingRpcs.add(rpc);
-    try {
-      const res = await fetch(`${BASE}${url}`, { headers: freshClient() });
-      expect(res.status).toBe(500);
-    } finally {
-      mock.failingRpcs.delete(rpc);
-    }
-  });
+    [
+      "a recipient key",
+      "get_encrypted_key_for_recipient",
+      `/recipient-key/${ALL_ZERO_ID}/${"ab".repeat(32)}`,
+    ],
+  ])(
+    "reports a database error looking up %s as an error, not as missing",
+    async (_name, rpc, url) => {
+      mock.failingRpcs.add(rpc);
+      try {
+        const res = await fetch(`${BASE}${url}`, { headers: freshClient() });
+        expect(res.status).toBe(500);
+      } finally {
+        mock.failingRpcs.delete(rpc);
+      }
+    },
+  );
 });
 
 describe("abandoned uploads", () => {
@@ -472,7 +555,9 @@ describe("abandoned uploads", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     expect(mock.objects.has(ABANDONED_ID)).toBe(false);
-    expect(mock.tables.upload_tokens.some((t) => t.file_id === ABANDONED_ID)).toBe(false);
+    expect(
+      mock.tables.upload_tokens.some((t) => t.file_id === ABANDONED_ID),
+    ).toBe(false);
     expect(mock.objects.has(IN_PROGRESS_ID)).toBe(true);
   });
 });
@@ -480,7 +565,10 @@ describe("abandoned uploads", () => {
 describe("public key directory", () => {
   it("registers an identity and finds it by username, fingerprint and ID", async () => {
     const identity = await createIdentity();
-    const res = await postJson("/pubkey", await registerRequest(identity, "alice_01"));
+    const res = await postJson(
+      "/pubkey",
+      await registerRequest(identity, "alice_01"),
+    );
     expect(res.status).toBe(201);
 
     for (const url of [
@@ -488,11 +576,15 @@ describe("public key directory", () => {
       `/pubkey/fingerprint/${identity.fingerprint}`,
       `/pubkey/${identity.id}`,
     ]) {
-      const found = await (await fetch(`${BASE}${url}`, { headers: freshClient() })).json();
+      const found = await (
+        await fetch(`${BASE}${url}`, { headers: freshClient() })
+      ).json();
       expect(found.fingerprint).toBe(identity.fingerprint);
     }
 
-    const check = await fetch(`${BASE}/pubkey/check/alice_01`, { headers: freshClient() });
+    const check = await fetch(`${BASE}/pubkey/check/alice_01`, {
+      headers: freshClient(),
+    });
     expect(await check.json()).toEqual({ available: false });
   });
 
@@ -513,7 +605,10 @@ describe("public key directory", () => {
     // The victim's public key is public, so an attacker can compute the same ID
     // and sign with a key of their own
     const attacker = await createIdentity();
-    const res = await postJson("/pubkey", await registerRequest(victim, "evil_03", attacker));
+    const res = await postJson(
+      "/pubkey",
+      await registerRequest(victim, "evil_03", attacker),
+    );
     expect(res.status).toBe(401);
 
     const row = mock.tables.public_keys.find((r) => r.id === victim.id);
@@ -524,7 +619,10 @@ describe("public key directory", () => {
   it("lets the owner re-register with their own key", async () => {
     const identity = await createIdentity();
     await postJson("/pubkey", await registerRequest(identity, "owner_04"));
-    const res = await postJson("/pubkey", await registerRequest(identity, "owner_04b"));
+    const res = await postJson(
+      "/pubkey",
+      await registerRequest(identity, "owner_04b"),
+    );
     expect(res.status).toBe(201);
     const row = mock.tables.public_keys.find((r) => r.id === identity.id);
     expect(row.username).toBe("owner_04b");
@@ -537,7 +635,10 @@ describe("public key directory", () => {
     expect((await postJson("/pubkey", request)).status).toBe(400);
 
     const other = await createIdentity();
-    const taken = await postJson("/pubkey", await registerRequest(other, "replay_05"));
+    const taken = await postJson(
+      "/pubkey",
+      await registerRequest(other, "replay_05"),
+    );
     expect(taken.status).toBe(409);
   });
 

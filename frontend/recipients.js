@@ -1,13 +1,13 @@
 // =============================================================================
-// CrypShare - Recipients Management Module
+// CrypShare recipient selection
 // =============================================================================
-// Handles contact/recipient selection for identity-based file sharing.
-// SECURITY: All fingerprints displayed are computed client-side from public keys.
+// Lists the user's contacts and tracks which ones a file is shared with.
+// Fingerprints shown are always computed here from the contact's key.
 // =============================================================================
 
 import * as IdentityManager from "./identity.js";
 import * as CryptoModule from "./crypto.js";
-import { showAlert, showToast, escapeHtml } from "./ui-utils.js";
+import { showAlert, escapeHtml } from "./ui-utils.js";
 
 // State
 let selectedRecipients = [];
@@ -21,16 +21,7 @@ export function getSelectedRecipients() {
 }
 
 /**
- * Clear all selected recipients.
- */
-export function clearSelectedRecipients() {
-  selectedRecipients = [];
-  updateRecipientCount();
-}
-
-/**
  * Load and display contacts in the contacts list.
- * SECURITY: Fingerprints are computed client-side from public keys.
  * @param {Function} onChangeCallback - Callback when selection changes
  */
 export async function loadContacts(onChangeCallback) {
@@ -46,8 +37,8 @@ export async function loadContacts(onChangeCallback) {
       return;
     }
 
-    // SECURITY: Compute fingerprints client-side for each contact
-    // This ensures we never display a fingerprint that doesn't match the key
+    // Show fingerprints computed from each key, never a stored value that
+    // might not match it
     const contactsWithVerifiedFingerprints = await Promise.all(
       contacts.map(async (contact) => {
         const computedFingerprint = await CryptoModule.generateKeyFingerprint(
@@ -63,7 +54,6 @@ export async function loadContacts(onChangeCallback) {
     contactsList.innerHTML = contactsWithVerifiedFingerprints
       .map((contact) => {
         const safeId = escapeHtml(contact.id);
-        // Use the client-computed fingerprint for display
         const displayFingerprint =
           contact.verifiedFingerprint || contact.fingerprint;
         return `
@@ -82,7 +72,6 @@ export async function loadContacts(onChangeCallback) {
       })
       .join("");
 
-    // Attach event listeners for checkboxes
     contactsList.querySelectorAll(".contact-checkbox").forEach((checkbox) => {
       checkbox.addEventListener("change", (e) => {
         const contactId = e.target.dataset.contactId;
@@ -90,7 +79,6 @@ export async function loadContacts(onChangeCallback) {
       });
     });
 
-    // Attach event listeners for remove buttons
     contactsList.querySelectorAll(".contact-remove").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
         const contactId = e.target.dataset.removeId;
@@ -155,66 +143,3 @@ export async function removeContactUI(contactId, onChangeCallback) {
     showAlert("Error", "Failed to remove contact: " + error.message, "error");
   }
 }
-
-/**
- * Import a contact from pasted JSON.
- */
-export async function importContact() {
-  const input = document.getElementById("importContactInput");
-  if (!input || !input.value.trim()) {
-    showToast("Please paste a public identity JSON ⚠");
-    return;
-  }
-
-  try {
-    const publicIdentity = JSON.parse(input.value.trim());
-
-    if (
-      !publicIdentity.id ||
-      !publicIdentity.encryptionPublicKey ||
-      !publicIdentity.signingPublicKey
-    ) {
-      throw new Error("Invalid public identity format");
-    }
-
-    await IdentityManager.addContact(publicIdentity);
-    input.value = "";
-    await loadContacts();
-    showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-  } catch (error) {
-    showToast(`Failed to import contact: ${error.message} ✗`);
-  }
-}
-
-/**
- * Import a contact from a file.
- */
-export async function importContactFromFile() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const publicIdentity = JSON.parse(text);
-
-      if (!publicIdentity.id || !publicIdentity.encryptionPublicKey) {
-        throw new Error("Invalid public identity format");
-      }
-
-      await IdentityManager.addContact(publicIdentity);
-      await loadContacts();
-      showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-    } catch (error) {
-      showToast(`Failed to import contact: ${error.message} ✗`);
-    }
-  };
-
-  input.click();
-}
-
-// Default export removed in favor of named imports
