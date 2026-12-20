@@ -416,7 +416,8 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Same-origin requests and non-browser clients send no Origin header
+      // Same-origin GET requests and non-browser clients send no Origin header.
+      // Browsers do send one with POST and DELETE, even to the same origin.
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }

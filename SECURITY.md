@@ -15,7 +15,7 @@ Files are encrypted in the browser before upload, so the server stores only ciph
 | Attacker                                 | Can't do                                                                                  |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Someone who steals the database or files | Read file contents, filenames or file keys                                                |
-| A server operator altering stored files  | Change, reorder, cut or extend a file without decryption failing (format v3)              |
+| A server operator altering stored files  | Change, reorder, cut or extend a file without decryption failing                          |
 | A file uploader                          | Appear as one of your contacts: a signature only confirms a sender whose key you've saved |
 | Anyone on the internet                   | Take over a registered identity: updates require its registered signing key               |
 
