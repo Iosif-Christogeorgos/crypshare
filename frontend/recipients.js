@@ -7,7 +7,7 @@
 
 import * as IdentityManager from "./identity.js";
 import * as CryptoModule from "./crypto.js";
-import { showAlert, showToast, escapeHtml } from "./ui-utils.js";
+import { showAlert, escapeHtml } from "./ui-utils.js";
 
 // State
 let selectedRecipients = [];
@@ -18,14 +18,6 @@ let selectedRecipients = [];
  */
 export function getSelectedRecipients() {
   return selectedRecipients;
-}
-
-/**
- * Clear all selected recipients.
- */
-export function clearSelectedRecipients() {
-  selectedRecipients = [];
-  updateRecipientCount();
 }
 
 /**
@@ -155,66 +147,3 @@ export async function removeContactUI(contactId, onChangeCallback) {
     showAlert("Error", "Failed to remove contact: " + error.message, "error");
   }
 }
-
-/**
- * Import a contact from pasted JSON.
- */
-export async function importContact() {
-  const input = document.getElementById("importContactInput");
-  if (!input || !input.value.trim()) {
-    showToast("Please paste a public identity JSON ⚠");
-    return;
-  }
-
-  try {
-    const publicIdentity = JSON.parse(input.value.trim());
-
-    if (
-      !publicIdentity.id ||
-      !publicIdentity.encryptionPublicKey ||
-      !publicIdentity.signingPublicKey
-    ) {
-      throw new Error("Invalid public identity format");
-    }
-
-    await IdentityManager.addContact(publicIdentity);
-    input.value = "";
-    await loadContacts();
-    showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-  } catch (error) {
-    showToast(`Failed to import contact: ${error.message} ✗`);
-  }
-}
-
-/**
- * Import a contact from a file.
- */
-export async function importContactFromFile() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".json";
-
-  input.onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const publicIdentity = JSON.parse(text);
-
-      if (!publicIdentity.id || !publicIdentity.encryptionPublicKey) {
-        throw new Error("Invalid public identity format");
-      }
-
-      await IdentityManager.addContact(publicIdentity);
-      await loadContacts();
-      showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-    } catch (error) {
-      showToast(`Failed to import contact: ${error.message} ✗`);
-    }
-  };
-
-  input.click();
-}
-
-// Default export removed in favor of named imports

@@ -24,12 +24,7 @@ import {
   startCountdownTimer,
   initializeExpiryDropdown,
 } from "./expiry.js";
-import {
-  getSelectedRecipients,
-  loadContacts,
-  toggleRecipient as toggleRecipientBase,
-  removeContactUI as removeContactUIBase,
-} from "./recipients.js";
+import { getSelectedRecipients, loadContacts } from "./recipients.js";
 import {
   initializeFileHandler,
   clearFile,
@@ -119,15 +114,6 @@ function validateAccessConfig(options = {}) {
 function onRecipientChange() {
   hapticSelection(); // Light feedback for recipient selection change
   validateAccessConfig();
-}
-
-// Wrappers for recipient functions that validate after changes
-function toggleRecipient(contactId, selected) {
-  toggleRecipientBase(contactId, selected, onRecipientChange);
-}
-
-function removeContactUI(contactId) {
-  removeContactUIBase(contactId, onRecipientChange);
 }
 
 // =============================================================================
@@ -1805,12 +1791,3 @@ function updateSecurityWarning(hasLinkKey) {
     `;
   }
 }
-
-// =============================================================================
-// Global Function Exports (only for dynamically generated HTML)
-// =============================================================================
-// These remain global because recipients.js generates HTML with onclick handlers
-// for dynamically added contact items. The static HTML now uses addEventListener.
-
-window.toggleRecipient = toggleRecipient;
-window.removeContactUI = removeContactUI;

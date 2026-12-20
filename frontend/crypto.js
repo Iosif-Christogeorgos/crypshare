@@ -66,11 +66,6 @@ function arrayBufferToHex(buffer) {
     .join("");
 }
 
-export function generateRandomId(bytes = 16) {
-  const randomBytes = window.crypto.getRandomValues(new Uint8Array(bytes));
-  return arrayBufferToHex(randomBytes);
-}
-
 async function sha256(data) {
   const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
   return arrayBufferToHex(hashBuffer);
@@ -1008,13 +1003,6 @@ export async function generateKeyFingerprint(publicKeyJWK) {
   const canonical = JSON.stringify(publicKeyJWK, sortedKeys);
   const encoder = new TextEncoder();
   return await sha256(encoder.encode(canonical));
-}
-
-export function formatFingerprint(fingerprint) {
-  return fingerprint
-    .match(/.{1,4}/g)
-    .join(" ")
-    .toUpperCase();
 }
 
 // ===========================================================================
