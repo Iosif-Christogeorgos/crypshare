@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through
-[GitHub's security advisories](https://github.com/Iosif-Christogeorgos/Individual-Project/security/advisories/new).
+[GitHub's security advisories](https://github.com/Iosif-Christogeorgos/crypshare/security/advisories/new).
 Do not open a public issue.
 
 Include the steps to reproduce the problem and what an attacker could do with it.

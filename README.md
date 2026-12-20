@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/Iosif-Christogeorgos/Individual-Project/actions/workflows/ci.yml"><img src="https://github.com/Iosif-Christogeorgos/Individual-Project/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Iosif-Christogeorgos/crypshare/actions/workflows/ci.yml"><img src="https://github.com/Iosif-Christogeorgos/crypshare/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <img src="https://img.shields.io/badge/Architecture-Zero--Knowledge-8b5cf6.svg" alt="Zero-Knowledge">
   <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-00d4ff.svg" alt="Encryption: AES-256-GCM">
   <img src="https://img.shields.io/badge/Node.js-22+-339933.svg" alt="Node.js 22+">
@@ -222,8 +222,8 @@ _\*7 days max expiry + 1 day buffer_
 
 ```bash
 # Clone the repository
-git clone https://github.com/Iosif-Christogeorgos/Individual-Project.git
-cd Individual-Project
+git clone https://github.com/Iosif-Christogeorgos/crypshare.git
+cd crypshare
 
 # Install backend dependencies
 cd backend
