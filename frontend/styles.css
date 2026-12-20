@@ -2257,8 +2257,6 @@ input[type="checkbox"] {
   color: var(--accent-blue);
   border: 1px solid rgba(14, 165, 233, 0.3);
 }
-  color: var(--success);
-}
 
 /* -----------------------------------------------------------------------------
    Side Panel - Fixed Left Dashboard (Redesigned)
