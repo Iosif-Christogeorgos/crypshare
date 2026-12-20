@@ -1320,8 +1320,8 @@ async function executeUpload() {
       try {
         await executeStreamingUpload(file, includeLinkKey);
       } catch (streamError) {
-        // Don't fallback if user cancelled
-        if (streamError.name === "AbortError") {
+        // Don't fall back if the user cancelled or the file already uploaded
+        if (["AbortError", "MetadataError"].includes(streamError.name)) {
           throw streamError;
         }
         console.warn(
@@ -1596,16 +1596,17 @@ async function uploadMetadata(fileId, metadata, uploadToken) {
       "X-Upload-Token": uploadToken,
     },
     body: JSON.stringify(metadata),
-  });
+  }).catch(() => null);
 
-  if (!metadataResponse.ok) {
-    // Without a key in the link, recipients need the stored keys to open the file
-    if (!metadata.accessModes.includes("link")) {
-      throw new Error("Failed to store recipient keys. Please try again.");
-    }
-    console.warn(
-      "Failed to upload metadata, link-based access will still work",
+  // Without metadata the file has no expiry, signature or recipient keys, and the
+  // server deletes it, so a failure here fails the upload
+  if (!metadataResponse?.ok) {
+    const body = await metadataResponse?.json().catch(() => null);
+    const error = new Error(
+      body?.error || "Failed to save the file's details. Please try again.",
     );
+    error.name = "MetadataError"; // Already uploaded, so don't retry the upload
+    throw error;
   }
 
   return metadata;
