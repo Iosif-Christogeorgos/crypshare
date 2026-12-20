@@ -278,6 +278,10 @@ const app = express();
 // =============================================================================
 // Trust Proxy (REQUIRED for reverse proxy deployments)
 // =============================================================================
+// Rate limits key on req.ip. Render's proxy adds the real client address as the
+// last X-Forwarded-For entry, so trusting one hop gives that address and ignores
+// any value a client forges. A host with a different number of proxies in front
+// needs a different value, or users end up sharing limits (or can forge them).
 app.set("trust proxy", 1);
 
 // =============================================================================
