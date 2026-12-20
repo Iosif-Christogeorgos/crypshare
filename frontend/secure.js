@@ -1211,7 +1211,7 @@ async function executeUpload() {
   uploadAbortController = new AbortController();
 
   if (window.encryptionAnimator && file) {
-    window.encryptionAnimator.startEncryptionSequence(file.name);
+    window.encryptionAnimator.startEncryptionSequence();
   }
 
   try {

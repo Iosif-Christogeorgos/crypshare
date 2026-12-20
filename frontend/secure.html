@@ -84,7 +84,7 @@
             <div class="panel-header-badges">
               <span class="crypto-badge" id="cryptoBadge">ECDH + AES-256</span>
               <div class="upload-status-badges" id="uploadStatusBadges">
-                <!-- Dynamically populated by JavaScript on success -->
+                <!-- Filled in by secure.js after an upload -->
               </div>
             </div>
           </div>
@@ -515,7 +515,7 @@
             </div>
           </div>
 
-          <!-- Identity Fingerprint (shown when logged in) -->
+          <!-- Identity Fingerprint (shown once an identity exists) -->
           <div
             class="identity-fingerprint-card hidden"
             id="identityFingerprint"
@@ -691,13 +691,10 @@
               <div class="search-result" id="searchResult"></div>
             </div>
           </div>
-
-          <!-- Has Identity Section (Hidden by default, used for logic toggling) -->
-          <div id="hasIdentitySection" class="hidden"></div>
         </div>
       </div>
 
-      <!-- Mobile Identity Toggle (for responsive) -->
+      <!-- Mobile Identity Panel Toggle -->
       <button
         class="mobile-identity-toggle"
         id="identityToggle"
@@ -729,7 +726,7 @@
       <div class="mobile-overlay" id="mobileOverlay"></div>
     </div>
 
-    <!-- Identity Onboarding Modal (First-Time User Experience) -->
+    <!-- Identity Onboarding Modal -->
     <div
       class="identity-onboarding-backdrop"
       id="identityOnboardingBackdrop"
@@ -1062,13 +1059,9 @@
       </div>
     </div>
 
-    <!-- GSAP Animation Library (local to bypass CSP) -->
+    <!-- GSAP is self-hosted so the CSP (script-src 'self') allows it -->
     <script src="gsap.min.js"></script>
-
-    <!-- Encryption Animation Controller -->
     <script src="encryption-animation.js"></script>
-
-    <!-- Scripts (ES Modules) -->
     <script type="module" src="secure.js"></script>
   </body>
 </html>
