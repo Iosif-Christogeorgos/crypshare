@@ -10,7 +10,7 @@
  * @returns {boolean} True if haptics are supported
  */
 export function isHapticsSupported() {
-  return 'vibrate' in navigator;
+  return "vibrate" in navigator;
 }
 
 /**

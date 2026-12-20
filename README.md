@@ -42,15 +42,15 @@ A stolen database or storage bucket doesn't expose your files, and a file altere
 
 ### 🛡️ Security Features
 
-| Feature                 | Threat                         | Solution                                                  |
-| ----------------------- | ------------------------------ | --------------------------------------------------------- |
-| **🔒 File integrity**   | Stored files being altered     | Each chunk authenticated with its position (AES-GCM AAD)  |
-| **✍️ Sender signatures** | Impersonation                  | ECDSA signatures checked against your saved contacts      |
-| **⚡ DoS protection**   | Resource exhaustion            | Rate limits, size limits, statement timeouts, validation  |
-| **🎭 Key verification** | Swapped public keys            | Fingerprints computed locally, to compare out of band     |
-| **👁️ Privacy**          | Recipients seeing each other   | Separate recipient table, looked up per fingerprint       |
-| **💾 Data safety**      | Key loss or device change      | PBKDF2-encrypted identity backups                         |
-| **🗑️ Cleanup**          | Files outliving their expiry   | Scheduled cleanup plus R2 lifecycle rules                 |
+| Feature                  | Threat                       | Solution                                                 |
+| ------------------------ | ---------------------------- | -------------------------------------------------------- |
+| **🔒 File integrity**    | Stored files being altered   | Each chunk authenticated with its position (AES-GCM AAD) |
+| **✍️ Sender signatures** | Impersonation                | ECDSA signatures checked against your saved contacts     |
+| **⚡ DoS protection**    | Resource exhaustion          | Rate limits, size limits, statement timeouts, validation |
+| **🎭 Key verification**  | Swapped public keys          | Fingerprints computed locally, to compare out of band    |
+| **👁️ Privacy**           | Recipients seeing each other | Separate recipient table, looked up per fingerprint      |
+| **💾 Data safety**       | Key loss or device change    | PBKDF2-encrypted identity backups                        |
+| **🗑️ Cleanup**           | Files outliving their expiry | Scheduled cleanup plus R2 lifecycle rules                |
 
 ---
 
@@ -128,15 +128,15 @@ Quick Share skips the recipients and the signature: the file key goes in the lin
 
 ### What the Server Can See
 
-| Data            | Stored on the server                                           |
-| --------------- | -------------------------------------------------------------- |
-| File content    | Ciphertext only                                                |
-| File name       | Encrypted. Signed files also store a hash of it                |
+| Data            | Stored on the server                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| File content    | Ciphertext only                                                                          |
+| File name       | Encrypted. Signed files also store a hash of it                                          |
 | File key        | Never. Link keys stay in the `#` fragment; recipient keys are encrypted to the recipient |
-| Recipients      | Their key fingerprints, which map to usernames in the directory |
-| Sender          | Name and public key, for signed files                          |
-| Plaintext hash  | SHA-256 for Secure Share files, which can confirm a guessed file |
-| Access patterns | File sizes, timestamps and IP addresses                        |
+| Recipients      | Their key fingerprints, which map to usernames in the directory                          |
+| Sender          | Name and public key, for signed files                                                    |
+| Plaintext hash  | SHA-256 for Secure Share files, which can confirm a guessed file                         |
+| Access patterns | File sizes, timestamps and IP addresses                                                  |
 
 ### File Integrity
 
@@ -296,16 +296,16 @@ npm run lint         # Lint backend and frontend
 
 ### File Operations
 
-| Endpoint                              | Method   | Description                                      |
-| ------------------------------------- | -------- | ------------------------------------------------ |
-| `/upload`                             | `POST`   | Upload ciphertext as a multipart form            |
-| `/upload-stream`                      | `POST`   | Upload ciphertext as a raw stream (large files)  |
-| `/download/:fileId`                   | `GET`    | Download ciphertext                              |
-| `/download/:fileId`                   | `HEAD`   | Check a file exists and get its size             |
+| Endpoint                              | Method   | Description                                                           |
+| ------------------------------------- | -------- | --------------------------------------------------------------------- |
+| `/upload`                             | `POST`   | Upload ciphertext as a multipart form                                 |
+| `/upload-stream`                      | `POST`   | Upload ciphertext as a raw stream (large files)                       |
+| `/download/:fileId`                   | `GET`    | Download ciphertext                                                   |
+| `/download/:fileId`                   | `HEAD`   | Check a file exists and get its size                                  |
 | `/file/:fileId`                       | `DELETE` | Delete an upload before its metadata is saved (requires upload token) |
-| `/metadata/:fileId`                   | `POST`   | Store file metadata (requires upload token)      |
-| `/metadata/:fileId`                   | `GET`    | Retrieve file metadata                           |
-| `/recipient-key/:fileId/:fingerprint` | `GET`    | Get the encrypted key for a recipient            |
+| `/metadata/:fileId`                   | `POST`   | Store file metadata (requires upload token)                           |
+| `/metadata/:fileId`                   | `GET`    | Retrieve file metadata                                                |
+| `/recipient-key/:fileId/:fingerprint` | `GET`    | Get the encrypted key for a recipient                                 |
 
 Files are limited to 375MB, and longer expiry times allow smaller files: 375MB for 1 hour, 250MB for 6 hours, 125MB for 24 hours, 50MB for 3 days and 25MB for 7 days. The server checks the stored size against the expiry when metadata is saved.
 
@@ -325,13 +325,13 @@ Each upload returns a one-time upload token, used either to save its metadata or
 
 ## 🧪 Cryptographic Primitives
 
-| Purpose           | Algorithm        | Parameters                          |
-| ----------------- | ---------------- | ----------------------------------- |
+| Purpose           | Algorithm        | Parameters                                                 |
+| ----------------- | ---------------- | ---------------------------------------------------------- |
 | File Encryption   | AES-256-GCM      | 256-bit key, 96-bit IV, 64KB chunks, position bound as AAD |
-| Key Exchange      | ECDH             | P-256 (secp256r1)                   |
-| Signatures        | ECDSA            | P-256 + SHA-256                     |
-| Fingerprints      | SHA-256          | Canonical JSON of JWK               |
-| Backup Encryption | PBKDF2 + AES-GCM | 600,000 iterations, 256-bit key     |
+| Key Exchange      | ECDH             | P-256 (secp256r1)                                          |
+| Signatures        | ECDSA            | P-256 + SHA-256                                            |
+| Fingerprints      | SHA-256          | Canonical JSON of JWK                                      |
+| Backup Encryption | PBKDF2 + AES-GCM | 600,000 iterations, 256-bit key                            |
 
 ---
 

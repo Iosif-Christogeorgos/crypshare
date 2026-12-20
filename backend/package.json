@@ -8,7 +8,9 @@
     "dev": "node --watch server.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "cd .. && eslint --config backend/eslint.config.js backend frontend"
+    "lint": "cd .. && eslint --config backend/eslint.config.js backend frontend",
+    "format": "cd .. && prettier --write .",
+    "format:check": "cd .. && prettier --check ."
   },
   "keywords": [
     "encryption",
@@ -34,6 +36,7 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
+    "prettier": "3.10.3",
     "vitest": "^5.1.2"
   },
   "repository": {

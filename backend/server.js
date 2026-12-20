@@ -76,7 +76,9 @@ const MAX_HEADER_SIZE = 1 + 2 + 12 + 4 + (0xffff + 16) + 4;
 
 function maxCiphertextSize(fileSize) {
   return (
-    fileSize + Math.ceil(fileSize / ENCRYPTION_CHUNK_SIZE) * 32 + MAX_HEADER_SIZE
+    fileSize +
+    Math.ceil(fileSize / ENCRYPTION_CHUNK_SIZE) * 32 +
+    MAX_HEADER_SIZE
   );
 }
 

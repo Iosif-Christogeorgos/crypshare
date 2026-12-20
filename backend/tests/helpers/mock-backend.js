@@ -7,7 +7,10 @@ function decodeAwsChunked(buffer) {
   let i = 0;
   while (i < buffer.length) {
     const lineEnd = buffer.indexOf("\r\n", i);
-    const size = parseInt(buffer.subarray(i, lineEnd).toString().split(";")[0], 16);
+    const size = parseInt(
+      buffer.subarray(i, lineEnd).toString().split(";")[0],
+      16,
+    );
     if (!size) break;
     parts.push(buffer.subarray(lineEnd + 2, lineEnd + 2 + size));
     i = lineEnd + 2 + size + 2;
@@ -31,7 +34,8 @@ function readBody(req) {
 
 function rowMatches(row, params) {
   for (const [column, condition] of params) {
-    if (["select", "columns", "on_conflict", "limit", "order"].includes(column)) continue;
+    if (["select", "columns", "on_conflict", "limit", "order"].includes(column))
+      continue;
     const [operator, ...rest] = condition.split(".");
     const value = rest.join(".");
     if (operator === "eq" && String(row[column]) !== value) return false;
@@ -59,7 +63,8 @@ export function startMockBackend() {
     switch (name) {
       case "consume_upload_token": {
         const index = tables.upload_tokens.findIndex(
-          (t) => t.file_id === args.p_file_id && t.token_hash === args.p_token_hash,
+          (t) =>
+            t.file_id === args.p_file_id && t.token_hash === args.p_token_hash,
         );
         if (index < 0) return false;
         tables.upload_tokens.splice(index, 1);
@@ -96,7 +101,8 @@ export function startMockBackend() {
     if (rpc && failingRpcs.has(rpc[1])) {
       return json(500, { code: "XX000", message: "simulated failure" });
     }
-    if (rpc) return json(200, handleRpc(rpc[1], JSON.parse(body.toString() || "{}")));
+    if (rpc)
+      return json(200, handleRpc(rpc[1], JSON.parse(body.toString() || "{}")));
 
     const table = url.pathname.match(/^\/rest\/v1\/(\w+)/)[1];
     const rows = tables[table] ?? (tables[table] = []);
@@ -107,7 +113,12 @@ export function startMockBackend() {
       if ((req.headers.accept || "").includes("vnd.pgrst.object")) {
         return found.length === 1
           ? json(200, found[0])
-          : json(406, { code: "PGRST116", message: "0 rows", details: "", hint: null });
+          : json(406, {
+              code: "PGRST116",
+              message: "0 rows",
+              details: "",
+              hint: null,
+            });
       }
       return json(200, found);
     }
@@ -122,7 +133,8 @@ export function startMockBackend() {
         const key = row.id ?? row.file_id;
         const existing = rows.findIndex((r) => (r.id ?? r.file_id) === key);
         if (existing >= 0 && table !== "file_recipients") {
-          if (!upsert) return json(409, { code: "23505", message: "duplicate key" });
+          if (!upsert)
+            return json(409, { code: "23505", message: "duplicate key" });
           rows[existing] = row;
         } else {
           rows.push(row);
@@ -198,16 +210,23 @@ export function startMockBackend() {
       return res.end();
     }
     if (!object) {
-      return xml(404, "<Error><Code>NoSuchKey</Code><Message>Not found</Message></Error>");
+      return xml(
+        404,
+        "<Error><Code>NoSuchKey</Code><Message>Not found</Message></Error>",
+      );
     }
-    res.writeHead(200, { ...headers, "content-type": "application/octet-stream" });
+    res.writeHead(200, {
+      ...headers,
+      "content-type": "application/octet-stream",
+    });
     return res.end(object);
   }
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     const body = await readBody(req);
-    if (url.pathname.startsWith("/rest/v1/")) handleSupabase(req, res, url, body);
+    if (url.pathname.startsWith("/rest/v1/"))
+      handleSupabase(req, res, url, body);
     else handleS3(req, res, url, body);
   });
 

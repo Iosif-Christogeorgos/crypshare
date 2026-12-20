@@ -249,11 +249,7 @@ async function encryptChunkPacket(chunkData, aesKey, chunkIndex, totalChunks) {
 
   const chunkPacket = new Uint8Array(16 + ciphertextArray.length);
   chunkPacket.set(iv, 0);
-  new DataView(chunkPacket.buffer).setUint32(
-    12,
-    ciphertextArray.length,
-    false,
-  );
+  new DataView(chunkPacket.buffer).setUint32(12, ciphertextArray.length, false);
   chunkPacket.set(ciphertextArray, 16);
   return chunkPacket;
 }

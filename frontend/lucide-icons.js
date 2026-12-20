@@ -6,7 +6,7 @@
 /**
  * Get an SVG icon by name with customizable options.
  * All icons are styled to match the cyber-hacker glassmorphism theme.
- * 
+ *
  * @param {string} name - Icon name (e.g., 'lock', 'shield-check', 'copy')
  * @param {Object} options - Customization options
  * @param {number} options.size - Icon size in pixels (default: 20)

@@ -54,7 +54,11 @@ describe("schema.sql", () => {
   });
 
   it.each([
-    ["expiry", "expires_at = NOW() + INTERVAL '10 years'", "File expiry is immutable"],
+    [
+      "expiry",
+      "expires_at = NOW() + INTERVAL '10 years'",
+      "File expiry is immutable",
+    ],
     ["content hash", "content_hash = 'other'", "content_hash is immutable"],
     ["size", "size = 11", "File size is immutable"],
     [
@@ -75,10 +79,14 @@ describe("schema.sql", () => {
        VALUES ($1, 1, NOW() - INTERVAL '1 hour', '{}')`,
       [expiredId],
     );
-    const expired = await db.query("SELECT * FROM get_file_metadata($1)", [expiredId]);
+    const expired = await db.query("SELECT * FROM get_file_metadata($1)", [
+      expiredId,
+    ]);
     expect(expired.rows).toHaveLength(0);
 
-    const active = await db.query("SELECT * FROM get_file_metadata($1)", [FILE_ID]);
+    const active = await db.query("SELECT * FROM get_file_metadata($1)", [
+      FILE_ID,
+    ]);
     expect(active.rows).toHaveLength(1);
   });
 
@@ -96,7 +104,8 @@ describe("schema.sql", () => {
   });
 
   it("consumes ownership nonces exactly once", async () => {
-    const consume = () => db.query("SELECT consume_ownership_nonce('n1') AS ok");
+    const consume = () =>
+      db.query("SELECT consume_ownership_nonce('n1') AS ok");
     expect((await consume()).rows[0].ok).toBe(true);
     expect((await consume()).rows[0].ok).toBe(false);
   });
@@ -114,7 +123,10 @@ describe("schema.sql", () => {
       [id],
     );
     await db.query("DELETE FROM files WHERE id = $1", [id]);
-    const left = await db.query("SELECT * FROM file_recipients WHERE file_id = $1", [id]);
+    const left = await db.query(
+      "SELECT * FROM file_recipients WHERE file_id = $1",
+      [id],
+    );
     expect(left.rows).toHaveLength(0);
   });
 
@@ -126,17 +138,21 @@ describe("schema.sql", () => {
       ["consume_ownership_nonce('x')"],
       ["cleanup_expired_nonces()"],
     ])("can't call %s", async (call) => {
-      await expect(asRole(role, `SELECT ${call}`)).rejects.toThrow("permission denied");
+      await expect(asRole(role, `SELECT ${call}`)).rejects.toThrow(
+        "permission denied",
+      );
     });
 
-    it.each([["public_keys"], ["files"], ["file_recipients"], ["upload_tokens"]])(
-      "can't read %s",
-      async (table) => {
-        await db.exec(`GRANT SELECT ON ${table} TO ${role}`); // Supabase's default
-        const result = await asRole(role, `SELECT * FROM ${table}`);
-        expect(result.rows).toHaveLength(0);
-      },
-    );
+    it.each([
+      ["public_keys"],
+      ["files"],
+      ["file_recipients"],
+      ["upload_tokens"],
+    ])("can't read %s", async (table) => {
+      await db.exec(`GRANT SELECT ON ${table} TO ${role}`); // Supabase's default
+      const result = await asRole(role, `SELECT * FROM ${table}`);
+      expect(result.rows).toHaveLength(0);
+    });
   });
 
   it("the service role can call the functions the backend needs", async () => {
@@ -146,7 +162,9 @@ describe("schema.sql", () => {
       "consume_upload_token('x', 'y')",
       "consume_ownership_nonce('service-role-check')",
     ]) {
-      await expect(asRole("service_role", `SELECT ${call}`)).resolves.toBeDefined();
+      await expect(
+        asRole("service_role", `SELECT ${call}`),
+      ).resolves.toBeDefined();
     }
   });
 });

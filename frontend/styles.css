@@ -44,7 +44,7 @@
   --bg-void: #0a0a0a;
   --bg-primary: #0d0d0d;
   --bg-secondary: #141414;
-  
+
   /* Topography Lines */
   --topo-line: rgba(40, 40, 40, 0.6);
   --topo-line-dim: rgba(30, 30, 30, 0.4);
@@ -132,11 +132,12 @@ body {
 
 /* Mobile touch scrolling optimization */
 @media (hover: none) and (pointer: coarse) {
-  html, body {
+  html,
+  body {
     /* Ensure smooth momentum scrolling on iOS */
     -webkit-overflow-scrolling: touch;
   }
-  
+
   .app-layout,
   .panels-row,
   .panel-card,
@@ -301,11 +302,10 @@ body::after {
   inset: 0;
   z-index: -2;
   background-color: transparent;
-  background-image:
-    radial-gradient(
-      rgba(255, 255, 255, 0.12) 1px,
-      transparent 1px
-    );
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.12) 1px,
+    transparent 1px
+  );
   background-size: 32px 32px;
   background-position: 0 0;
   pointer-events: none;
@@ -394,9 +394,17 @@ body {
 }
 
 @keyframes cursorBlink {
-  0%, 45% { opacity: 1; }
-  50%, 95% { opacity: 0; }
-  100% { opacity: 1; }
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 .hero-tagline {
@@ -1698,13 +1706,28 @@ input[type="checkbox"] {
 
 /* Wobble animation for attention-grabbing */
 @keyframes wobble {
-  0%, 100% { transform: translateX(0); }
-  15% { transform: translateX(-8px); }
-  30% { transform: translateX(6px); }
-  45% { transform: translateX(-4px); }
-  60% { transform: translateX(3px); }
-  75% { transform: translateX(-2px); }
-  90% { transform: translateX(1px); }
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-8px);
+  }
+  30% {
+    transform: translateX(6px);
+  }
+  45% {
+    transform: translateX(-4px);
+  }
+  60% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+  90% {
+    transform: translateX(1px);
+  }
 }
 
 .access-warning.wobble,
@@ -3489,8 +3512,15 @@ input[type="checkbox"] {
 }
 
 @keyframes iconPulse {
-  0%, 100% { opacity: 0.6; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.1); }
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .download-hero-icon svg {
@@ -5798,7 +5828,7 @@ input[type="checkbox"]:checked {
 
 .onboarding-divider::before,
 .onboarding-divider::after {
-  content: '';
+  content: "";
   flex: 1;
   height: 1px;
   background: rgba(255, 255, 255, 0.1);
@@ -5836,8 +5866,12 @@ input[type="checkbox"]:checked {
 
 /* Spin animation for loading states */
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .animate-spin {
@@ -5858,7 +5892,7 @@ input[type="checkbox"]:checked {
 
 /* Sliding indicator background */
 .contacts-tabs::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 4px;
   left: 4px;
@@ -5905,7 +5939,9 @@ input[type="checkbox"]:checked {
   padding: 0 1.5rem 1.5rem;
   opacity: 0;
   transform: translateY(8px);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
 }
 
 .tab-content.active {
@@ -6012,8 +6048,9 @@ input[type="checkbox"]:checked {
   z-index: 1000;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-              visibility 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .identity-onboarding-backdrop.active {
@@ -6033,8 +6070,9 @@ input[type="checkbox"]:checked {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-              visibility 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    opacity 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .identity-onboarding-modal.active {
@@ -6047,9 +6085,11 @@ input[type="checkbox"]:checked {
 .identity-onboarding-card {
   width: 100%;
   max-width: 420px;
-  background: linear-gradient(135deg, 
+  background: linear-gradient(
+    135deg,
     rgba(17, 24, 39, 0.95) 0%,
-    rgba(10, 15, 26, 0.98) 100%);
+    rgba(10, 15, 26, 0.98) 100%
+  );
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(0, 255, 65, 0.2);
@@ -6060,9 +6100,10 @@ input[type="checkbox"]:checked {
     0 25px 80px -12px rgba(0, 0, 0, 0.8);
   overflow: hidden;
   transform: scale(0.9) translateY(20px);
-  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
-              opacity 0.5s ease,
-              box-shadow 0.5s ease;
+  transition:
+    transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.5s ease,
+    box-shadow 0.5s ease;
 }
 
 .identity-onboarding-modal.active .identity-onboarding-card {
@@ -6146,7 +6187,9 @@ input[type="checkbox"]:checked {
 .identity-onboarding-body .username-input-wrapper {
   background: rgba(0, 0, 0, 0.3);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
 .identity-onboarding-body .username-input-wrapper:focus-within {
@@ -6209,7 +6252,8 @@ input[type="checkbox"]:checked {
 
 /* Subtle pulse animation on the modal border */
 @keyframes identityModalPulse {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.05) inset,
       0 0 60px rgba(0, 255, 65, 0.1),
@@ -6237,7 +6281,7 @@ input[type="checkbox"]:checked {
     height: 100dvh;
     height: -webkit-fill-available;
   }
-  
+
   .identity-onboarding-card {
     max-width: 100%;
     width: 100%;
@@ -6251,16 +6295,16 @@ input[type="checkbox"]:checked {
     /* Prevent layout shifts */
     will-change: transform;
   }
-  
+
   .identity-onboarding-modal.active .identity-onboarding-card {
     transform: translateY(0);
     animation: none; /* Disable pulse animation on mobile for performance */
   }
-  
+
   .identity-onboarding-modal.closing .identity-onboarding-card {
     transform: translateY(100%);
   }
-  
+
   .identity-onboarding-header {
     padding: 1.25rem 1.25rem;
     position: sticky;
@@ -6268,54 +6312,54 @@ input[type="checkbox"]:checked {
     background: rgba(10, 15, 26, 0.98);
     z-index: 1;
   }
-  
+
   .identity-onboarding-header-icon {
     width: 40px;
     height: 40px;
   }
-  
+
   .identity-onboarding-header-icon svg {
     width: 24px;
     height: 24px;
   }
-  
+
   .identity-onboarding-title {
     font-size: 1.05rem;
   }
-  
+
   .identity-onboarding-body {
     padding: 1.25rem;
     padding-top: 1rem;
   }
-  
+
   .identity-onboarding-desc {
     font-size: 0.85rem;
     margin-bottom: 1.25rem;
     line-height: 1.5;
   }
-  
+
   .identity-onboarding-body .panel-input {
     /* Prevent zoom on iOS when focusing input (requires 16px minimum) */
     font-size: 16px;
     padding: 0.875rem 0.75rem;
   }
-  
+
   .identity-onboarding-body .btn-primary {
     /* Larger touch target for mobile */
     min-height: 48px;
     font-size: 1rem;
   }
-  
+
   .identity-onboarding-footer {
     padding: 1rem 1.25rem;
     /* Add safe area padding for devices with home indicators */
     padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
   }
-  
+
   .identity-onboarding-footer-text {
     font-size: 0.75rem;
   }
-  
+
   .identity-onboarding-subtitle {
     bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
   }
@@ -6327,25 +6371,25 @@ input[type="checkbox"]:checked {
     max-height: 95vh;
     max-height: 95dvh;
   }
-  
+
   .identity-onboarding-header {
     padding: 1rem;
   }
-  
+
   .identity-onboarding-body {
     padding: 1rem;
   }
-  
+
   .identity-onboarding-desc {
     font-size: 0.8rem;
     margin-bottom: 1rem;
   }
-  
+
   .identity-onboarding-footer {
     padding: 0.75rem 1rem;
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   }
-  
+
   .identity-onboarding-footer-text {
     font-size: 0.7rem;
   }
@@ -6357,62 +6401,62 @@ input[type="checkbox"]:checked {
     align-items: center;
     padding: 0.5rem;
   }
-  
+
   .identity-onboarding-card {
     max-width: 420px;
     max-height: 95vh;
     border-radius: var(--radius);
     transform: scale(0.9) translateY(20px);
   }
-  
+
   .identity-onboarding-modal.active .identity-onboarding-card {
     transform: scale(1) translateY(0);
   }
-  
+
   .identity-onboarding-modal.closing .identity-onboarding-card {
     transform: scale(0.95) translateY(-10px);
   }
-  
+
   .identity-onboarding-header {
     padding: 0.75rem 1rem;
   }
-  
+
   .identity-onboarding-header-icon svg {
     width: 20px;
     height: 20px;
   }
-  
+
   .identity-onboarding-title {
     font-size: 0.95rem;
   }
-  
+
   .identity-onboarding-body {
     padding: 0.75rem 1rem;
   }
-  
+
   .identity-onboarding-desc {
     font-size: 0.8rem;
     margin-bottom: 0.75rem;
   }
-  
+
   .identity-onboarding-body .input-group {
     margin-bottom: 0.75rem;
   }
-  
+
   .identity-onboarding-body .panel-input {
     font-size: 16px;
     padding: 0.625rem 0.5rem;
   }
-  
+
   .identity-onboarding-body .btn-primary {
     min-height: 40px;
     padding: 0.5rem 1rem;
   }
-  
+
   .identity-onboarding-footer {
     padding: 0.5rem 1rem;
   }
-  
+
   .identity-onboarding-footer-text {
     font-size: 0.7rem;
   }
@@ -6425,23 +6469,25 @@ input[type="checkbox"]:checked {
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
   }
-  
+
   .identity-onboarding-body .btn-primary {
     /* Larger touch target */
     min-height: 48px;
     /* Active state feedback */
-    transition: transform 0.1s ease, background-color 0.2s ease;
+    transition:
+      transform 0.1s ease,
+      background-color 0.2s ease;
   }
-  
+
   .identity-onboarding-body .btn-primary:active {
     transform: scale(0.98);
   }
-  
+
   /* Remove hover effects that can cause stickiness on touch */
   .identity-onboarding-body .username-input-wrapper:hover {
     border-color: rgba(255, 255, 255, 0.1);
   }
-  
+
   .identity-onboarding-body .username-input-wrapper:focus-within {
     border-color: var(--cyber-green);
     box-shadow: 0 0 0 3px rgba(0, 255, 65, 0.1);

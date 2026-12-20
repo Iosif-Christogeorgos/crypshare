@@ -15,11 +15,7 @@ import {
   updateStep,
   formatExpiryDuration,
 } from "./ui-utils.js";
-import {
-  hapticSuccess,
-  hapticHeavy,
-  hapticError,
-} from "./haptics.js";
+import { hapticSuccess, hapticHeavy, hapticError } from "./haptics.js";
 
 // Security: Enable post-decryption integrity verification
 const ENABLE_INTEGRITY_CHECK = true;

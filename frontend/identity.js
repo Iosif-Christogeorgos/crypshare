@@ -461,7 +461,9 @@ export async function addContact(publicIdentity) {
   // means the identity was altered. It would also let a different key take over an
   // existing contact's entry.
   if (publicIdentity.id !== computedFingerprint.slice(0, 32)) {
-    throw new Error("This identity's ID doesn't match its key, so it can't be trusted.");
+    throw new Error(
+      "This identity's ID doesn't match its key, so it can't be trusted.",
+    );
   }
 
   // Try to import the keys to validate they work

@@ -38,11 +38,7 @@ import {
   getMaxFileSizeForExpiry,
 } from "./file-handler.js";
 import { formatFileSize } from "./ui-utils.js";
-import {
-  hapticSuccess,
-  hapticSelection,
-  hapticHeavy,
-} from "./haptics.js";
+import { hapticSuccess, hapticSelection, hapticHeavy } from "./haptics.js";
 
 // State tracking
 let hasActiveLink = false;
