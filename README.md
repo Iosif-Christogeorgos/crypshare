@@ -209,7 +209,7 @@ The schema can be re-run safely on an existing database, which is how to apply u
 
 ### R2 Lifecycle Rules
 
-Configure automatic cleanup in Cloudflare Dashboard:
+The server deletes expired files and abandoned uploads itself. These rules are a backstop, so configure them in the Cloudflare Dashboard:
 
 | Rule                     | Action | Condition      |
 | ------------------------ | ------ | -------------- |
@@ -299,7 +299,9 @@ npm run lint         # Lint backend and frontend
 | `/metadata/:fileId`                   | `GET`    | Retrieve file metadata                           |
 | `/recipient-key/:fileId/:fingerprint` | `GET`    | Get the encrypted key for a recipient            |
 
-Uploads are limited to 375MB. Each upload returns a one-time upload token.
+Files are limited to 375MB, and longer expiry times allow smaller files: 375MB for 1 hour, 250MB for 6 hours, 125MB for 24 hours, 50MB for 3 days and 25MB for 7 days. The server checks the stored size against the expiry when metadata is saved.
+
+Each upload returns a one-time upload token, used to save its metadata or delete it. Malformed metadata is rejected without using up the token. If saving fails after the token is used, or the file is too large for its expiry, the upload is deleted. An upload whose metadata isn't saved within an hour is also deleted.
 
 ### Identity Operations
 
