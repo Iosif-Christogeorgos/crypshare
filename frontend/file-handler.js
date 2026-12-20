@@ -1,7 +1,7 @@
 // =============================================================================
-// CrypShare - File Handler Module
+// CrypShare file selection
 // =============================================================================
-// Handles file selection, validation, and drag & drop functionality.
+// File picking, drag and drop, and the size limit for each expiry.
 // =============================================================================
 
 import {
@@ -11,13 +11,14 @@ import {
   formatExpiryDuration,
 } from "./ui-utils.js";
 
-// Absolute maximum file size (used for initial file selection validation)
+// The largest file any expiry allows
 const MAX_FILE_SIZE = 375 * 1024 * 1024; // 375MB
 
 // =============================================================================
-// Dynamic File Size Limits Based on Expiration Duration
+// Size Limits
 // =============================================================================
-// Longer expiration periods = smaller max file size to manage storage
+// Files kept longer must be smaller. Must match EXPIRY_SIZE_LIMITS in
+// backend/server.js, which enforces them.
 export const EXPIRY_SIZE_LIMITS = {
   1: 375 * 1024 * 1024, // 1 hour: 375 MB
   6: 250 * 1024 * 1024, // 6 hours: 250 MB
@@ -135,12 +136,10 @@ export function handleFileSelect(file, onValid) {
     return;
   }
 
-  // Update file input
   const dataTransfer = new DataTransfer();
   dataTransfer.items.add(file);
   fileInput.files = dataTransfer.files;
 
-  // Update UI
   fileName.textContent = file.name;
   fileSize.textContent = formatFileSize(file.size);
   fileSelected.classList.add("show");
@@ -173,14 +172,6 @@ export function getSelectedFile() {
   return fileInput?.files?.[0] || null;
 }
 
-/**
- * Get the maximum allowed file size (absolute max).
- * @returns {number} Max file size in bytes
- */
-export function getMaxFileSize() {
-  return MAX_FILE_SIZE;
-}
-
 // =============================================================================
 // Matrix Binary Rain Effect
 // =============================================================================
@@ -191,7 +182,6 @@ export function getMaxFileSize() {
  * @param {HTMLElement} dropZone - The drop zone element
  */
 function initializeBinaryRain(dropZone) {
-  // Create the rain container
   const rainContainer = document.createElement("div");
   rainContainer.className = "binary-rain";
 
@@ -235,15 +225,3 @@ function initializeBinaryRain(dropZone) {
     });
   }, 500);
 }
-
-// Default export for backward compatibility
-export default {
-  initializeFileHandler,
-  handleFileSelect,
-  clearFile,
-  getSelectedFile,
-  getMaxFileSize,
-  getMaxFileSizeForExpiry,
-  validateFileForExpiry,
-  EXPIRY_SIZE_LIMITS,
-};

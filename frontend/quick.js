@@ -1,8 +1,8 @@
 // =============================================================================
-// CrypShare - Quick Share Module (ES Module)
+// CrypShare Quick Share page
 // =============================================================================
-// Simplified upload for link-based sharing only.
-// No identity, no recipients, no signing - just fast file encryption.
+// Encrypts a file and shares it by link, with the key in the link's # fragment.
+// No identity, recipients or signature.
 // =============================================================================
 
 import * as CryptoModule from "./crypto.js";
@@ -105,13 +105,12 @@ function resetToUpload() {
 // =============================================================================
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // Reveal the page (remove critical.css cloak)
+  // Reveal the page (critical.css hides it until the scripts load)
   document.documentElement.classList.add("auth-resolved");
 
-  // Initialize expiry dropdown
   initializeExpiryDropdown();
 
-  // Initialize file handler (disable binary rain - using voltage pulse instead)
+  // This page animates the drop zone differently, so no binary rain
   initializeFileHandler(
     (file) => {
       const expiryHours = getSelectedExpiryHours();
@@ -123,18 +122,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     { enableBinaryRain: false },
   );
 
-  // Expiry change listener
   const expirySelect = document.getElementById("expirySelect");
   if (expirySelect) {
     expirySelect.addEventListener("change", validateFileForCurrentExpiry);
   }
 
-  // Alert close
   document
     .getElementById("alertCloseBtn")
     ?.addEventListener("click", hideAlert);
 
-  // File clear button
   document.getElementById("clearFileBtn")?.addEventListener("click", () => {
     if (isUploading) {
       cancelUpload();
@@ -143,14 +139,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Main upload button
   document.getElementById("uploadBtn")?.addEventListener("click", processFile);
 
-  // Success view buttons
   document.getElementById("copyBtn")?.addEventListener("click", copyLink);
   document.getElementById("backBtn")?.addEventListener("click", resetToUpload);
 
-  // Cancel button in overlay
   document.getElementById("megaCancelBtn")?.addEventListener("click", () => {
     if (window.cancelUpload) {
       window.cancelUpload();
@@ -158,7 +151,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 });
 
-// Global cancel function for overlay
+// Global so the encryption overlay's cancel button can reach it
 window.cancelUpload = function () {
   if (uploadAbortController) {
     uploadAbortController.abort();
@@ -203,7 +196,6 @@ async function processFile() {
     return;
   }
 
-  // Validate file size
   const expiryHours = getSelectedExpiryHours();
   const sizeValidation = validateFileForExpiry(file, expiryHours);
   if (!sizeValidation.valid) {
@@ -252,7 +244,6 @@ async function executeUpload() {
 
   uploadAbortController = new AbortController();
 
-  // Start animation
   if (window.encryptionAnimator && file) {
     window.encryptionAnimator.startEncryptionSequence(file.name);
   }
@@ -339,7 +330,7 @@ async function executeStreamingUpload(file, expiryHours) {
     serverData.uploadToken,
   );
 
-  // Don't set 100% here - triggerLockAndComplete() will handle that
+  // triggerLockAndComplete() takes the progress to 100%
   updateProgress(98, "Finalizing...");
   const shareLink = `${window.location.origin}/download?id=${encodeURIComponent(
     serverData.fileId,
@@ -373,16 +364,15 @@ async function executeBufferedUpload(file, expiryHours) {
     `${file.name}.enc`,
   );
 
-  // Use XMLHttpRequest for upload progress tracking
+  // XMLHttpRequest rather than fetch, because it reports upload progress
   const serverData = await new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/upload", true);
 
-    // Upload progress handler
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         const percentComplete = event.loaded / event.total;
-        // Upload phase is 50% -> 85% of total progress
+        // The upload covers 50-85% of the progress bar
         const overallProgress = 50 + Math.round(percentComplete * 35);
         updateProgress(
           overallProgress,
@@ -412,7 +402,6 @@ async function executeBufferedUpload(file, expiryHours) {
     xhr.onerror = () => reject(new Error("Network error during upload"));
     xhr.onabort = () => reject(new DOMException("Aborted", "AbortError"));
 
-    // Link abort controller
     if (uploadAbortController) {
       uploadAbortController.signal.addEventListener("abort", () => xhr.abort());
     }
@@ -429,7 +418,7 @@ async function executeBufferedUpload(file, expiryHours) {
     serverData.uploadToken,
   );
 
-  // Don't set 100% here - triggerLockAndComplete() will handle that
+  // triggerLockAndComplete() takes the progress to 100%
   updateProgress(98, "Finalizing...");
   const shareLink = `${window.location.origin}/download?id=${encodeURIComponent(
     serverData.fileId,
@@ -443,8 +432,7 @@ async function uploadMetadata(fileId, file, expiryHours, uploadToken) {
 
   const metadata = {
     version: 2,
-    // NOTE: filename intentionally omitted - it's encrypted in the file blob header
-    // Storing it here would break zero-knowledge architecture
+    // No filename: it's encrypted inside the file itself
     size: file.size,
     contentHash: null,
     timestamp: new Date().toISOString(),
@@ -455,8 +443,8 @@ async function uploadMetadata(fileId, file, expiryHours, uploadToken) {
     signature: null,
   };
 
-  // CRITICAL: Always upload metadata so the cleanup job knows when to delete the file.
-  // Without it the file has no expiry, so a failure here fails the upload.
+  // The cleanup job only knows a file's expiry from its metadata, so a failure
+  // to save it fails the upload
   updateProgress(95, "Saving metadata...");
   const response = await fetch(`/metadata/${fileId}`, {
     method: "POST",
@@ -478,13 +466,11 @@ async function uploadMetadata(fileId, file, expiryHours, uploadToken) {
 }
 
 async function showUploadSuccess(shareLink, expiresAt) {
-  // Trigger the lock closing animation and wait for it to complete
-  // This ensures the overlay hides at exactly the right moment
+  // Wait for the lock animation so the overlay hides at the right moment
   if (window.encryptionAnimator) {
     await window.encryptionAnimator.triggerLockAndComplete();
   }
 
-  // Now show the success view immediately (animation just finished)
   hideProgress();
   showShareLink(shareLink);
 

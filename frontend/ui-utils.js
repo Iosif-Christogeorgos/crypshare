@@ -1,7 +1,7 @@
 // =============================================================================
-// CrypShare - Shared UI Utilities Module (ES Module)
+// CrypShare - Shared UI helpers
 // =============================================================================
-// Common UI helper functions shared between upload.js and download.js
+// Alerts, toasts, progress and formatting used by every page.
 // =============================================================================
 
 import { hapticError, hapticSuccess, hapticNotification } from "./haptics.js";
@@ -94,27 +94,22 @@ export function hideAlert() {
  * @param {number} duration - Duration in milliseconds (default: 3000)
  */
 export function showToast(message, duration = 3000) {
-  // Trigger notification haptic feedback
   hapticNotification();
 
-  // Remove existing toast if any
   const existingToast = document.querySelector(".toast-notification");
   if (existingToast) {
     existingToast.remove();
   }
 
-  // Create toast element
   const toast = document.createElement("div");
   toast.className = "toast-notification";
   toast.innerHTML = `<span class="toast-icon"><svg class="lucide-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><span class="toast-message">${escapeHtml(message)}</span>`;
   document.body.appendChild(toast);
 
-  // Trigger animation
   requestAnimationFrame(() => {
     toast.classList.add("show");
   });
 
-  // Auto-remove after duration
   setTimeout(() => {
     toast.classList.remove("show");
     setTimeout(() => toast.remove(), 300);
@@ -230,21 +225,3 @@ export function updateStep(stepId, status) {
     }
   }
 }
-
-// ===========================================================================
-// Legacy UIUtils Object (for backward compatibility)
-// ===========================================================================
-
-const UIUtils = {
-  showAlert,
-  hideAlert,
-  showToast,
-  formatFileSize,
-  formatExpiryDuration,
-  escapeHtml,
-  updateProgress,
-  hideProgress,
-  updateStep,
-};
-
-export default UIUtils;

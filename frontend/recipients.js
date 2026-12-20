@@ -1,8 +1,8 @@
 // =============================================================================
-// CrypShare - Recipients Management Module
+// CrypShare recipient selection
 // =============================================================================
-// Handles contact/recipient selection for identity-based file sharing.
-// SECURITY: All fingerprints displayed are computed client-side from public keys.
+// Lists the user's contacts and tracks which ones a file is shared with.
+// Fingerprints shown are always computed here from the contact's key.
 // =============================================================================
 
 import * as IdentityManager from "./identity.js";
@@ -22,7 +22,6 @@ export function getSelectedRecipients() {
 
 /**
  * Load and display contacts in the contacts list.
- * SECURITY: Fingerprints are computed client-side from public keys.
  * @param {Function} onChangeCallback - Callback when selection changes
  */
 export async function loadContacts(onChangeCallback) {
@@ -38,8 +37,8 @@ export async function loadContacts(onChangeCallback) {
       return;
     }
 
-    // SECURITY: Compute fingerprints client-side for each contact
-    // This ensures we never display a fingerprint that doesn't match the key
+    // Show fingerprints computed from each key, never a stored value that
+    // might not match it
     const contactsWithVerifiedFingerprints = await Promise.all(
       contacts.map(async (contact) => {
         const computedFingerprint = await CryptoModule.generateKeyFingerprint(
@@ -55,7 +54,6 @@ export async function loadContacts(onChangeCallback) {
     contactsList.innerHTML = contactsWithVerifiedFingerprints
       .map((contact) => {
         const safeId = escapeHtml(contact.id);
-        // Use the client-computed fingerprint for display
         const displayFingerprint =
           contact.verifiedFingerprint || contact.fingerprint;
         return `
@@ -74,7 +72,6 @@ export async function loadContacts(onChangeCallback) {
       })
       .join("");
 
-    // Attach event listeners for checkboxes
     contactsList.querySelectorAll(".contact-checkbox").forEach((checkbox) => {
       checkbox.addEventListener("change", (e) => {
         const contactId = e.target.dataset.contactId;
@@ -82,7 +79,6 @@ export async function loadContacts(onChangeCallback) {
       });
     });
 
-    // Attach event listeners for remove buttons
     contactsList.querySelectorAll(".contact-remove").forEach((btn) => {
       btn.addEventListener("click", async (e) => {
         const contactId = e.target.dataset.removeId;

@@ -1,7 +1,8 @@
 // =============================================================================
-// CrypShare - Expiry & Countdown Module
+// CrypShare expiry picker and countdown
 // =============================================================================
-// Handles file expiry selection and countdown timer display.
+// The expiry selector on the upload pages and the hourglass countdown shown
+// after an upload.
 // =============================================================================
 
 // State
@@ -36,14 +37,12 @@ function initializeDropdown() {
 
   if (!dropdown || !trigger || !menu) return;
 
-  // Toggle dropdown on trigger click
   trigger.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     toggleDropdown(dropdown);
   });
 
-  // Handle option selection
   menu.addEventListener("click", (e) => {
     const option = e.target.closest(".dropdown-option");
     if (!option) return;
@@ -57,7 +56,6 @@ function initializeDropdown() {
     });
     option.classList.add("selected");
 
-    // Update displayed value
     if (valueDisplay) {
       valueDisplay.textContent = text;
     }
@@ -69,10 +67,8 @@ function initializeDropdown() {
       hiddenSelect.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    // Close dropdown
     closeDropdown(dropdown);
 
-    // Update expiry notice
     updateExpiryNotice();
   });
 
@@ -134,7 +130,6 @@ function initializePills() {
         hiddenSelect.dispatchEvent(new Event("change", { bubbles: true }));
       }
 
-      // Update expiry notice (if present)
       updateExpiryNotice();
     });
   });
@@ -231,7 +226,6 @@ export function startCountdownTimer(expiresAt) {
   currentExpiresAt = expiresAt;
   const totalDuration = expiresAt - Date.now();
 
-  // Clear any existing interval
   if (countdownInterval) {
     clearInterval(countdownInterval);
   }
@@ -247,7 +241,6 @@ export function startCountdownTimer(expiresAt) {
   function updateTimer() {
     const remaining = currentExpiresAt - Date.now();
 
-    // Check if expired
     if (remaining <= 0) {
       clearInterval(countdownInterval);
       showExpiredState(countdownContainer);
@@ -299,23 +292,3 @@ function showExpiredState(container) {
   `;
   container.classList.add("expired");
 }
-
-/**
- * Stop the countdown timer.
- */
-export function stopCountdownTimer() {
-  if (countdownInterval) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
-}
-
-// Default export for backward compatibility
-export default {
-  initializeExpiryDropdown,
-  getSelectedExpiryHours,
-  updateExpiryNotice,
-  formatCountdown,
-  startCountdownTimer,
-  stopCountdownTimer,
-};
