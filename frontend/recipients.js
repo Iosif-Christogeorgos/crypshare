@@ -181,8 +181,8 @@ export async function importContact() {
     input.value = "";
     await loadContacts();
     showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-  } catch {
-    showToast("Failed to import contact ✗");
+  } catch (error) {
+    showToast(`Failed to import contact: ${error.message} ✗`);
   }
 }
 
@@ -209,8 +209,8 @@ export async function importContactFromFile() {
       await IdentityManager.addContact(publicIdentity);
       await loadContacts();
       showToast(`Added ${publicIdentity.displayName} to contacts ✓`);
-    } catch {
-      showToast("Failed to import contact ✗");
+    } catch (error) {
+      showToast(`Failed to import contact: ${error.message} ✗`);
     }
   };
 
