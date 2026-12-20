@@ -5,8 +5,11 @@
 **/.env.*
 !**/.env.example
 *.log
-README.md
-SECURITY.md
+*.md
 LICENSE
+.editorconfig
+.gitattributes
+.prettierrc.json
+.prettierignore
 backend/tests
 backend/eslint.config.js
