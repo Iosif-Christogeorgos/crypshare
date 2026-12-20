@@ -1,6 +1,7 @@
 /* =============================================================================
-   CrypShare - Hybrid Cyber-Glass Design
-   Professional Hacker Aesthetic with Glassmorphism
+   CrypShare stylesheet
+   Shared by every page. Some later sections refine rules from earlier ones,
+   so the order of this file matters.
    ============================================================================= */
 
 /* -----------------------------------------------------------------------------
@@ -166,11 +167,6 @@ body {
   margin-right: 0.35em;
 }
 
-/* Icon glow effect for cyber theme */
-.icon-glow {
-  filter: drop-shadow(0 0 6px var(--cyber-green-glow));
-}
-
 /* Spinner animation for loader icons */
 .lucide-icon.animate-spin {
   animation: lucide-spin 1s linear infinite;
@@ -282,8 +278,7 @@ body {
 }
 
 /* -----------------------------------------------------------------------------
-   Animated Background - Mathematical Precision Grid
-   Clean, geometric pattern for security/encryption aesthetic
+   Animated Background Grid
    ----------------------------------------------------------------------------- */
 
 /* Base background layer */
@@ -523,37 +518,7 @@ body {
   opacity: 0.6;
 }
 
-.panel-header-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.panel-action-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--glass-border);
-  border-radius: 8px;
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.panel-action-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: var(--text-primary);
-}
-
-.panel-action-btn svg {
-  width: 16px;
-  height: 16px;
-}
-
-/* Glass Card Base - Updated for panel card context */
+/* Card base */
 .panel-card .container,
 .card {
   background: transparent;
@@ -795,7 +760,7 @@ p {
 }
 
 /* =============================================================================
-   Fullscreen Encryption Overlay - Epic Animation (CSP Compliant)
+   Fullscreen Encryption Overlay
    ============================================================================= */
 
 .encryption-overlay {
@@ -1280,7 +1245,7 @@ p {
   }
 }
 
-/* Cancel Button - Fixed positioning to appear BELOW percentage */
+/* Cancel button, below the percentage */
 .mega-cancel-btn {
   position: fixed;
   bottom: 25px;
@@ -1475,44 +1440,6 @@ p {
   gap: 0.75rem;
   margin-bottom: 1.5rem;
   overflow: visible; /* Allow dropdown to extend above */
-}
-
-.option-group {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  padding: 0.75rem 1rem;
-  transition: all 0.45s ease;
-}
-
-.option-group:hover {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.option-label {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  cursor: pointer;
-}
-
-.option-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.option-title {
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-}
-
-.option-desc {
-  font-size: 0.8rem;
-  color: var(--text-muted);
 }
 
 input[type="checkbox"] {
@@ -1866,91 +1793,6 @@ input[type="checkbox"] {
   content: none;
 }
 
-.success-icon-badge {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(
-    135deg,
-    var(--cyber-green-dim),
-    var(--cyber-green)
-  );
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 3px rgba(0, 255, 65, 0.15),
-    0 0 20px rgba(0, 255, 65, 0.4);
-}
-
-.success-icon-badge svg {
-  width: 18px;
-  height: 18px;
-  color: var(--text-on-primary);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Unique Link Ready Icon - Hexagonal Shape */
-.success-link-icon {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(
-    135deg,
-    rgba(0, 212, 255, 0.9),
-    rgba(0, 255, 65, 0.9)
-  );
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  position: relative;
-  animation: hexGlow 3s ease-in-out infinite;
-}
-
-.success-link-icon::before {
-  content: "";
-  position: absolute;
-  inset: 2px;
-  background: var(--bg-primary);
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-}
-
-.success-link-icon::after {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  background: linear-gradient(
-    135deg,
-    rgba(0, 212, 255, 0.15),
-    rgba(0, 255, 65, 0.15)
-  );
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-}
-
-.success-link-icon svg {
-  width: 18px;
-  height: 18px;
-  color: var(--accent-blue);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 0 4px rgba(0, 212, 255, 0.5));
-}
-
-@keyframes hexGlow {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 8px rgba(0, 212, 255, 0.4));
-  }
-  50% {
-    filter: drop-shadow(0 0 16px rgba(0, 255, 65, 0.5));
-  }
-}
-
 @keyframes pulse {
   0%,
   100% {
@@ -2036,17 +1878,7 @@ input[type="checkbox"] {
   border: 1px solid rgba(0, 255, 65, 0.2);
 }
 
-.sig-status.sig-warning {
-  background: rgba(245, 158, 11, 0.06);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-}
-
-.sig-status.sig-unsigned {
-  background: rgba(100, 100, 100, 0.06);
-  border: 1px solid rgba(100, 100, 100, 0.2);
-}
-
-/* Verified Badge - Professional Custom Visual */
+/* Verified Badge */
 .sig-verified-badge {
   width: 22px;
   height: 22px;
@@ -2073,29 +1905,7 @@ input[type="checkbox"] {
   stroke-linejoin: round;
 }
 
-/* Warning Badge */
-.sig-warning-badge {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #d97706, var(--warning));
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px rgba(245, 158, 11, 0.15),
-    0 0 12px rgba(245, 158, 11, 0.3);
-}
-
-.sig-warning-badge svg {
-  width: 12px;
-  height: 12px;
-  color: var(--text-on-primary);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
+/* Signature details */
 .sig-content {
   display: flex;
   flex-direction: column;
@@ -2112,10 +1922,6 @@ input[type="checkbox"] {
 
 .sig-status.sig-signed .sig-detail {
   color: var(--cyber-green);
-}
-
-.sig-status.sig-warning .sig-detail {
-  color: var(--warning);
 }
 
 .sig-note {
@@ -2269,197 +2075,24 @@ input[type="checkbox"] {
   color: var(--success);
 }
 
-.badge-encrypted {
-  background: rgba(0, 255, 65, 0.15);
-  color: var(--cyber-green);
-  border: 1px solid rgba(0, 255, 65, 0.3);
-}
-
-.badge-link {
-  background: rgba(14, 165, 233, 0.15);
-  color: var(--accent-blue);
-  border: 1px solid rgba(14, 165, 233, 0.3);
-}
-
 /* -----------------------------------------------------------------------------
-   Side Panel - Fixed Left Dashboard (Redesigned)
+   Identity Panel
    ----------------------------------------------------------------------------- */
-/* -----------------------------------------------------------------------------
-   Side Panel - Cyber-Glass Dashboard
-   ----------------------------------------------------------------------------- */
-/* -----------------------------------------------------------------------------
-   Side Panel - Robust Layout Rebuild
-   ----------------------------------------------------------------------------- */
-.side-panel {
-  position: fixed;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: var(--sidebar-width);
-  padding: 1.5rem;
-  background: var(--bg-void); /* Solid background for reliability */
-  border-right: 1px solid var(--glass-border);
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  overflow-y: auto;
-  z-index: 100;
-}
 
-.side-panel-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--glass-border);
-  font-family: var(--font-mono);
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.terminal-prompt {
-  color: var(--cyber-green);
-}
-
-.panel-title {
-  color: var(--text-primary);
-}
-
-.panel-title.has-identity {
-  color: var(--cyber-green);
-  font-weight: 600;
-}
-
-/* Identity Fingerprint - minimal display */
-.identity-fingerprint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  padding: 0 0 0.5rem 0;
-  margin-top: -0.75rem;
-  overflow: visible;
-  position: relative;
-}
-
-.identity-fingerprint.hidden {
-  display: none;
-}
-
-.fingerprint-label {
-  color: var(--text-muted);
-  opacity: 0.7;
-}
-
+/* Fingerprint */
 #fingerprintValue {
   color: var(--text-secondary);
   letter-spacing: 0.5px;
 }
 
-/* Info Trigger & Custom Panel */
-.info-trigger {
-  position: relative;
-  color: var(--accent-blue);
-  cursor: help;
-  font-size: 0.9rem;
-  margin-left: 4px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.info-trigger:hover {
-  color: var(--accent-blue-dim);
-}
-
-.info-panel {
-  position: fixed;
-  top: 60px;
-  left: calc(var(--sidebar-width) + 10px);
-  width: 260px;
-  padding: 14px 16px;
-  background: rgba(15, 23, 42, 0.98);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(14, 165, 233, 0.3);
-  border-radius: 12px;
-  box-shadow:
-    0 4px 24px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.05) inset,
-    0 0 40px -10px rgba(14, 165, 233, 0.2);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(-10px);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 9999;
-  pointer-events: none;
-}
-
-.info-panel::before {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: 20px;
-  transform: rotate(45deg);
-  width: 12px;
-  height: 12px;
-  background: rgba(15, 23, 42, 0.98);
-  border-left: 1px solid rgba(14, 165, 233, 0.3);
-  border-bottom: 1px solid rgba(14, 165, 233, 0.3);
-}
-
-.info-panel::after {
-  display: none;
-}
-
-.info-trigger:hover .info-panel {
-  opacity: 1;
-  visibility: visible;
-  transform: translateX(0);
-}
-
-.info-panel-header {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--accent-blue);
-  margin-bottom: 8px;
-}
-
-.info-panel-content {
-  font-size: 0.78rem;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-/* Create Identity Section */
-.panel-section {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.panel-section-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.section-desc {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
+/* Inputs */
 .input-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-/* Robust Input Wrapper */
+/* Username input */
 .username-input-wrapper {
   display: flex;
   align-items: center;
@@ -2727,8 +2360,7 @@ input[type="checkbox"] {
 /* Status Messages */
 .search-loading,
 .search-error,
-.search-not-found,
-.search-success {
+.search-not-found {
   padding: 10px 14px;
   border-radius: 6px;
   font-family: var(--font-mono);
@@ -2752,12 +2384,6 @@ input[type="checkbox"] {
   background: rgba(245, 158, 11, 0.1);
   color: var(--warning);
   border: 1px solid rgba(245, 158, 11, 0.2);
-}
-
-.search-success {
-  background: rgba(0, 255, 65, 0.1);
-  color: var(--cyber-green);
-  border: 1px solid rgba(0, 255, 65, 0.2);
 }
 
 /* Contacts List */
@@ -2897,65 +2523,23 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   Professional Identity Panel Enhancements (Clean Version)
+   Identity Panel Refinements
    ----------------------------------------------------------------------------- */
 
-/* 1. Section styling - SUBTLE, no heavy cards */
-.panel-section {
-  padding: 0;
-  margin-bottom: 0.5rem;
-}
-
-/* 2. Identity Status Indicator */
-.identity-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.status-indicator {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  transition: all 0.4s ease;
-}
-
-.status-indicator.active {
-  background: var(--cyber-green);
-  box-shadow: 0 0 6px rgba(0, 255, 65, 0.5);
-}
-
-/* 3. Fingerprint - clean inline display */
-.identity-fingerprint {
-  background: transparent;
-  border: none;
-  padding: 0.25rem 0;
-  margin-top: -0.5rem;
-  margin-bottom: 0.5rem;
-}
-
+/* Fingerprint */
 #fingerprintValue {
   font-size: 0.72rem;
   letter-spacing: 1px;
   color: var(--text-muted);
 }
 
-.fingerprint-label {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  opacity: 0.6;
-}
-
-/* 4. Input styling - subtle refinement */
+/* Username input */
 .username-input-wrapper:focus-within {
   border-color: var(--cyber-green);
   box-shadow: 0 0 0 2px rgba(0, 255, 65, 0.1);
 }
 
-/* 5. Contact Cards - clean alignment */
+/* Contact cards */
 .contact-item {
   display: flex;
   align-items: center;
@@ -3009,7 +2593,7 @@ input[type="checkbox"] {
   opacity: 1;
 }
 
-/* 6. Search box - clean style */
+/* Search box */
 .search-box {
   background: rgba(255, 255, 255, 0.02);
   border-color: rgba(255, 255, 255, 0.08);
@@ -3018,24 +2602,6 @@ input[type="checkbox"] {
 .search-box:focus-within {
   border-color: var(--cyber-green);
   background: rgba(0, 255, 65, 0.02);
-}
-
-/* Header accent line - subtle */
-.side-panel-header::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(0, 255, 65, 0.2) 30%,
-    rgba(0, 212, 255, 0.2) 70%,
-    transparent
-  );
-  opacity: 0.5;
 }
 
 /* -----------------------------------------------------------------------------
@@ -3058,26 +2624,6 @@ input[type="checkbox"] {
 
 .expiry-notice strong {
   color: var(--text-primary);
-}
-
-/* -----------------------------------------------------------------------------
-   Panel Security Badge (Footer element - NOT the file icon)
-   ----------------------------------------------------------------------------- */
-.panel-security-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--glass-border);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.panel-security-badge-icon {
-  color: var(--cyber-green);
 }
 
 /* -----------------------------------------------------------------------------
@@ -3190,7 +2736,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   Download Page Specific Styles
+   Download Page
    ----------------------------------------------------------------------------- */
 .download-page {
   display: flex;
@@ -3246,25 +2792,11 @@ input[type="checkbox"] {
 }
 
 /* Access Mode Indicator */
-.access-mode-indicator {
-  .access-mode-indicator {
-    margin-bottom: 1rem;
-    /* Visuals moved to inner .access-mode-card to prevent double-boxing */
-  }
-}
-
 .access-mode-indicator:empty {
   display: none;
 }
 
 /* Signature Info */
-.signature-info {
-  .signature-info {
-    margin-bottom: 1rem;
-    /* Visuals moved to inner .signature-info-card to prevent double-boxing */
-  }
-}
-
 .signature-info:empty {
   display: none;
 }
@@ -3343,32 +2875,12 @@ input[type="checkbox"] {
   :root {
     --sidebar-width: 240px;
   }
-
-  .main-row {
-    flex-direction: column;
-    align-items: center;
-  }
 }
 
 @media (max-width: 768px) {
   /* Collapse sidebar on mobile */
   .app-layout {
     padding-left: 0;
-  }
-
-  .side-panel {
-    position: relative;
-    width: 100%;
-    max-width: 520px;
-    border-right: none;
-    border-bottom: 1px solid var(--glass-border);
-    box-shadow: none;
-    order: -1; /* Move above main content */
-  }
-
-  .main-row {
-    flex-direction: column;
-    padding: 1rem;
   }
 }
 
@@ -3399,10 +2911,6 @@ input[type="checkbox"] {
    ----------------------------------------------------------------------------- */
 .hidden {
   display: none !important;
-}
-
-.text-center {
-  text-align: center;
 }
 
 /* -----------------------------------------------------------------------------
@@ -3464,26 +2972,11 @@ input[type="checkbox"] {
   flex: 1;
 }
 
-.toast-close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: 1.25rem;
-  cursor: pointer;
-  padding: 0;
-  margin-left: 8px;
-  transition: color 0.45s ease;
-}
-
-.toast-close:hover {
-  color: var(--text-primary);
-}
-
 /* -----------------------------------------------------------------------------
    Download Page Custom Icons
    ----------------------------------------------------------------------------- */
 
-/* Hero Download Icon - Clean, Modern Design */
+/* Hero download icon */
 .download-hero-icon {
   width: 72px;
   height: 72px;
@@ -3709,7 +3202,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   Signature Card V2 - Interactive Design
+   Signature Card
    ----------------------------------------------------------------------------- */
 
 .signature-card-v2 {
@@ -3984,63 +3477,8 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   Expiry Selector (Upload Form)
+   Custom Dropdown - Base
    ----------------------------------------------------------------------------- */
-
-.expiry-selector {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.expiry-label {
-  display: flex;
-  align-items: center;
-}
-
-.expiry-dropdown {
-  background: var(--bg-secondary);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  padding: 0.5rem 1rem;
-  cursor: pointer;
-  transition: all 0.45s ease;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b949e' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.5rem;
-  min-width: 120px;
-}
-
-.expiry-dropdown:hover {
-  border-color: var(--cyber-green);
-  background-color: rgba(0, 255, 65, 0.05);
-}
-
-.expiry-dropdown:focus {
-  outline: none;
-  border-color: var(--cyber-green);
-  box-shadow: 0 0 0 2px var(--cyber-green-glow);
-}
-
-.expiry-dropdown option {
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  padding: 0.5rem;
-}
-
-/* -----------------------------------------------------------------------------
-   Custom Animated Dropdown (Opens Upward)
-   ----------------------------------------------------------------------------- */
-.custom-dropdown {
-  position: relative;
-  width: 100%;
-}
 
 .dropdown-trigger {
   display: flex;
@@ -4061,53 +3499,6 @@ input[type="checkbox"] {
   border-color: rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
 }
-
-.dropdown-label {
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: var(--text-primary);
-}
-
-.dropdown-value {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  color: var(--cyber-green);
-  margin-left: auto;
-  margin-right: 8px;
-}
-
-.dropdown-arrow {
-  width: 16px;
-  height: 16px;
-  color: var(--text-muted);
-  transition: transform 0.3s ease;
-  flex-shrink: 0;
-}
-
-.custom-dropdown.open .dropdown-arrow {
-  transform: rotate(180deg);
-}
-
-.custom-dropdown.open .dropdown-trigger {
-  border-color: var(--cyber-green);
-  background: rgba(0, 255, 65, 0.05);
-}
-
-/* Dropdown Menu - Base styles (visibility controlled by later definition) */
-.dropdown-menu {
-  position: absolute;
-  /* Note: position (top/bottom) is overridden by later CSS definition */
-  left: 0;
-  right: 0;
-  background: var(--bg-primary);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-sm);
-  /* visibility now controlled via opacity/visibility/transform in later definition */
-  z-index: 9999;
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
-}
-
-/* Open state styling handled by later CSS definition */
 
 .dropdown-option {
   padding: 0.65rem 1rem;
@@ -4268,7 +3659,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   1. CRT Scanline Overlay - Subtle retro-tech feel
+   CRT Scanline Overlay
    ----------------------------------------------------------------------------- */
 .app-layout::before {
   content: "";
@@ -4297,12 +3688,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   2. Floating Particles System - REMOVED for Digital Topography design
-   ----------------------------------------------------------------------------- */
-/* Particles disabled - using subtle topographic lines instead */
-
-/* -----------------------------------------------------------------------------
-   3. Pulsing Neon Card Border - Living breathing interface
+   Pulsing Card Border
    ----------------------------------------------------------------------------- */
 .container {
   animation: cardPulse 4s ease-in-out infinite;
@@ -4365,7 +3751,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   4. Holographic Logo Shimmer Effect
+   Holographic Logo Shimmer Effect
    ----------------------------------------------------------------------------- */
 .logo-icon {
   animation: logoHologram 4s ease-in-out infinite;
@@ -4406,7 +3792,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   5. Enhanced Dropzone - Matrix Binary Rain Effect
+   Drop Zone - Binary Rain Effect
    ----------------------------------------------------------------------------- */
 .drop-zone {
   position: relative;
@@ -4514,7 +3900,7 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   6. Primary Button - Clean Minimal Style
+   Primary Button
    ----------------------------------------------------------------------------- */
 .btn-primary {
   position: relative;
@@ -4537,41 +3923,10 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   7. Success View Enhancements - Celebration Effect
+   Success View Effects
    ----------------------------------------------------------------------------- */
 .success-header h2 {
   position: relative;
-}
-
-.success-icon-badge {
-  animation:
-    successPop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards,
-    successGlow 2s ease-in-out infinite 0.6s;
-}
-
-@keyframes successPop {
-  0% {
-    transform: scale(0) rotate(-180deg);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-}
-
-@keyframes successGlow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 3px rgba(0, 255, 65, 0.15),
-      0 0 20px rgba(0, 255, 65, 0.4);
-  }
-  50% {
-    box-shadow:
-      0 0 0 6px rgba(0, 255, 65, 0.1),
-      0 0 40px rgba(0, 255, 65, 0.6);
-  }
 }
 
 /* Share link input glow */
@@ -4598,102 +3953,17 @@ input[type="checkbox"] {
 }
 
 /* -----------------------------------------------------------------------------
-   8. Side Panel Enhancements
+   Search Box Glow
    ----------------------------------------------------------------------------- */
-.side-panel {
-  border-right: 1px solid transparent;
-  background-image:
-    linear-gradient(var(--bg-void), var(--bg-void)),
-    linear-gradient(
-      180deg,
-      var(--cyber-green) 0%,
-      var(--accent-blue) 50%,
-      var(--cyber-green) 100%
-    );
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  animation: sidePanelBorder 4s ease-in-out infinite;
-}
 
-@keyframes sidePanelBorder {
-  0%,
-  100% {
-    background-image:
-      linear-gradient(var(--bg-void), var(--bg-void)),
-      linear-gradient(
-        180deg,
-        rgba(0, 255, 65, 0.3) 0%,
-        rgba(0, 212, 255, 0.3) 50%,
-        rgba(0, 255, 65, 0.3) 100%
-      );
-  }
-  50% {
-    background-image:
-      linear-gradient(var(--bg-void), var(--bg-void)),
-      linear-gradient(
-        180deg,
-        rgba(0, 212, 255, 0.4) 0%,
-        rgba(0, 255, 65, 0.4) 50%,
-        rgba(0, 212, 255, 0.4) 100%
-      );
-  }
-}
-
-/* Terminal prompt blink */
-.terminal-prompt {
-  animation: terminalBlink 1s step-end infinite;
-}
-
-@keyframes terminalBlink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-
-/* Search box enhanced glow */
 .search-box:focus-within {
   box-shadow:
     0 0 0 3px rgba(0, 255, 65, 0.15),
     0 0 30px -10px var(--cyber-green-glow);
 }
 
-/* Contact card hover lift */
-.contact-card:hover {
-  transform: translateX(4px);
-  box-shadow: -4px 0 20px -5px var(--cyber-green-glow);
-}
-
 /* -----------------------------------------------------------------------------
-   9. Loading States - Cyber Spinner
-   ----------------------------------------------------------------------------- */
-@keyframes cyberSpin {
-  0% {
-    transform: rotate(0deg);
-    border-color: var(--cyber-green) transparent var(--accent-blue) transparent;
-  }
-  50% {
-    border-color: var(--accent-blue) transparent var(--cyber-green) transparent;
-  }
-  100% {
-    transform: rotate(360deg);
-    border-color: var(--cyber-green) transparent var(--accent-blue) transparent;
-  }
-}
-
-.loading-spinner {
-  width: 24px;
-  height: 24px;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  animation: cyberSpin 1s linear infinite;
-}
-
-/* -----------------------------------------------------------------------------
-   10. Micro-interactions - Polish touches
+   Micro-interactions
    ----------------------------------------------------------------------------- */
 /* Checkbox custom styling enhancement */
 input[type="checkbox"]:checked {
@@ -4710,28 +3980,6 @@ input[type="checkbox"]:checked {
   100% {
     transform: scale(1);
   }
-}
-
-/* Option group hover line - minimal */
-.option-group {
-  position: relative;
-}
-
-.option-group::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2px;
-  height: 0;
-  background: rgba(255, 255, 255, 0.4);
-  border-radius: 2px;
-  transition: height 0.45s ease;
-}
-
-.option-group:hover::before {
-  height: 50%;
 }
 
 /* Alert shake animation for errors */
@@ -4751,21 +3999,6 @@ input[type="checkbox"]:checked {
   40%,
   80% {
     transform: translateX(5px);
-  }
-}
-
-/* Panel security badge pulse */
-.panel-security-badge {
-  animation: badgePulse 3s ease-in-out infinite;
-}
-
-@keyframes badgePulse {
-  0%,
-  100% {
-    opacity: 0.7;
-  }
-  50% {
-    opacity: 1;
   }
 }
 
@@ -4807,9 +4040,6 @@ input[type="checkbox"]:checked {
 .gap-2 {
   gap: 0.5rem !important;
 }
-.gap-4 {
-  gap: 1rem !important;
-}
 .mb-4 {
   margin-bottom: 1rem !important;
 }
@@ -4831,13 +4061,8 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Custom Animated Dropdown
+   Custom Dropdown - Opens Upward
    ----------------------------------------------------------------------------- */
-.custom-dropdown {
-  position: relative;
-  width: 100%;
-  z-index: 100;
-}
 
 /* Dropdown Trigger Button */
 .dropdown-trigger {
@@ -4863,81 +4088,6 @@ input[type="checkbox"]:checked {
 
 .dropdown-trigger:focus {
   outline: none;
-}
-
-/* Open state */
-.custom-dropdown.open .dropdown-trigger {
-  background: transparent;
-}
-
-/* Label inside trigger */
-.dropdown-label {
-  color: var(--text-secondary);
-  font-weight: 400;
-  font-size: 0.85rem;
-  white-space: nowrap;
-}
-
-.dropdown-value {
-  color: var(--cyber-green);
-  font-weight: 500;
-  text-shadow: 0 0 10px rgba(0, 255, 65, 0.3);
-  margin-left: auto;
-}
-
-/* Arrow Icon */
-.dropdown-arrow {
-  width: 18px;
-  height: 18px;
-  color: var(--text-muted);
-  transition:
-    transform 0.5s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.5s ease;
-  flex-shrink: 0;
-}
-
-.dropdown-trigger:hover .dropdown-arrow {
-  color: var(--text-primary);
-}
-
-.custom-dropdown.open .dropdown-arrow {
-  transform: rotate(180deg);
-  color: var(--text-primary);
-}
-
-/* Dropdown Menu - Opens UPWARD */
-.dropdown-menu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  display: block;
-  background: rgba(17, 24, 39, 0.98);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-sm);
-  z-index: 9999;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(4px);
-  transform-origin: bottom center;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease,
-    visibility 0.2s;
-  box-shadow:
-    0 -8px 32px -8px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.custom-dropdown.open .dropdown-menu {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-  pointer-events: auto;
 }
 
 /* Dropdown Options */
@@ -4989,20 +4139,8 @@ input[type="checkbox"]:checked {
   animation: optionGlow 0.3s ease;
 }
 
-/* Expiry selector layout adjustment */
-.expiry-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.expiry-selector .expiry-label {
-  margin-bottom: 4px;
-}
-
 /* =============================================================================
-   MOBILE RESPONSIVE STYLES - max-width: 480px
-   All changes below ONLY affect mobile devices. Desktop remains unchanged.
+   Mobile Layout (max-width: 480px), Identity Panel and Onboarding
    ============================================================================= */
 
 /* Mobile Identity Toggle - Hidden by default (desktop) */
@@ -5031,13 +4169,6 @@ input[type="checkbox"]:checked {
     flex-direction: column;
     min-height: auto; /* Allow content to determine height */
     padding-bottom: 100px; /* Space for mobile toggle button */
-  }
-
-  .main-row {
-    padding: 0;
-    min-height: auto; /* Remove fixed height to allow natural scrolling */
-    flex-direction: column;
-    position: relative;
   }
 
   .container {
@@ -5212,15 +4343,6 @@ input[type="checkbox"]:checked {
     min-height: 22px;
   }
 
-  /* Make option-group clickable area larger */
-  .option-group {
-    padding: 1rem;
-  }
-
-  .option-label {
-    gap: 14px;
-  }
-
   /* Dropdown trigger */
   .dropdown-trigger {
     min-height: 48px;
@@ -5273,19 +4395,6 @@ input[type="checkbox"]:checked {
     font-size: 16px;
   }
 
-  /* Slightly larger text for readability */
-  .option-title {
-    font-size: 0.95rem;
-  }
-
-  .option-desc {
-    font-size: 0.85rem;
-  }
-
-  .section-desc {
-    font-size: 0.9rem;
-  }
-
   /* -------------------------------------------------------------------------
      Drop Zone: Ensure Accessible on Mobile
      ------------------------------------------------------------------------- */
@@ -5335,14 +4444,6 @@ input[type="checkbox"]:checked {
   .progress-bar {
     padding: 10px 14px;
     font-size: 0.8rem;
-  }
-
-  /* Panel security badge */
-  .panel-security-badge {
-    font-size: 0.7rem;
-    flex-wrap: wrap;
-    text-align: center;
-    justify-content: center;
   }
 
   /* Expiry notice */
@@ -5438,22 +4539,6 @@ input[type="checkbox"]:checked {
     font-size: 0.65rem;
     padding: 3px 8px;
   }
-
-  /* Info panel - reposition for mobile */
-  .info-panel {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    top: auto;
-    bottom: 100px;
-    width: auto;
-    max-width: none;
-    transform: none;
-  }
-
-  .info-panel::before {
-    display: none;
-  }
 }
 
 /* Smaller phones (max-width: 360px) */
@@ -5486,88 +4571,14 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Identity Panel - Fingerprint Card V2
+   Identity Panel - Fingerprint Card
    ----------------------------------------------------------------------------- */
-
-.identity-fingerprint-v2 {
-  margin: 0 0 1rem 0;
-}
-
-.identity-fingerprint-v2.hidden {
-  display: none;
-}
 
 .fingerprint-card {
   background: rgba(0, 255, 65, 0.06);
   border: 1px solid rgba(0, 255, 65, 0.25);
   border-radius: var(--radius-sm);
   padding: 0.75rem;
-}
-
-.fingerprint-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 0.625rem;
-}
-
-.fingerprint-icon-badge {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.fingerprint-icon-badge svg {
-  width: 16px;
-  height: 16px;
-  color: var(--cyber-green);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.fingerprint-title {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.fingerprint-card .fingerprint-label {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--cyber-green);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.fingerprint-hint {
-  font-size: 0.68rem;
-  color: var(--text-secondary);
-}
-
-.fingerprint-value-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.fingerprint-code {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  color: var(--cyber-green);
-  background: rgba(0, 255, 65, 0.1);
-  padding: 0.5rem 0.625rem;
-  border-radius: 6px;
-  border: 1px solid rgba(0, 255, 65, 0.2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  user-select: all;
 }
 
 .fingerprint-copy-btn {
@@ -5600,12 +4611,6 @@ input[type="checkbox"]:checked {
   position: absolute;
 }
 
-.fingerprint-copy-btn .check-icon {
-  position: absolute;
-  opacity: 0;
-  transform: scale(0.5);
-}
-
 .fingerprint-copy-btn:hover {
   background: rgba(0, 255, 65, 0.08);
   border-color: rgba(0, 255, 65, 0.3);
@@ -5623,13 +4628,8 @@ input[type="checkbox"]:checked {
   transform: scale(0.5);
 }
 
-.fingerprint-copy-btn.copied .check-icon {
-  opacity: 1;
-  transform: scale(1);
-}
-
 /* -----------------------------------------------------------------------------
-   New Layout - Identity Fingerprint Card (Minimal Design)
+   Identity Fingerprint Card
    ----------------------------------------------------------------------------- */
 .identity-fingerprint-card {
   padding: 0.75rem 1.5rem;
@@ -5984,58 +4984,7 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Create Identity Section (above tabs)
-   ----------------------------------------------------------------------------- */
-.create-identity-section {
-  padding: 1rem 1.5rem;
-}
-
-.create-identity-card {
-  background: rgba(0, 141, 7, 0.116);
-  border: 1px solid rgba(5, 179, 28, 0.24);
-  border-radius: var(--radius-sm);
-  padding: 1.25rem;
-}
-
-.create-identity-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 0.75rem;
-}
-
-.create-identity-icon {
-  font-size: 1.2rem;
-}
-
-.create-identity-title {
-  font-family: var(--font-sans);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.create-identity-desc {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-bottom: 1rem;
-  line-height: 1.5;
-}
-
-.create-identity-section .input-group {
-  margin-bottom: 1rem;
-}
-
-.create-identity-section .btn {
-  width: 100%;
-}
-
-.create-identity-section.hidden {
-  display: none;
-}
-
-/* -----------------------------------------------------------------------------
-   Identity Onboarding Modal (First-Time User Experience)
+   Identity Onboarding Modal
    ----------------------------------------------------------------------------- */
 
 /* Backdrop overlay that dims and blurs the page */
@@ -7052,16 +6001,11 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Quick Share - Yellow/Gold Theme Override
+   Quick Share - Gold Accent
    ----------------------------------------------------------------------------- */
 .panel-icon-quick,
 .panel-icon-quick svg {
   color: #ffc800 !important;
-}
-
-/* Quick Share dropdown value - white instead of green */
-#quickSharePanel .dropdown-value {
-  color: var(--text-primary);
 }
 
 .btn-primary-quick {
@@ -7106,7 +6050,7 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Expiry Pills - Modern Chip/Pill Selection
+   Expiry Pills
    ----------------------------------------------------------------------------- */
 .expiry-pills-container {
   display: flex;
@@ -7391,12 +6335,6 @@ input[type="checkbox"]:checked {
   filter: drop-shadow(0 0 6px rgba(255, 149, 0, 0.4));
 }
 
-#expiryNoticeText .expiry-time {
-  font-weight: 600;
-  color: var(--cyber-green);
-  text-shadow: 0 0 8px var(--cyber-green-glow);
-}
-
 /* Security Badge - Zero Knowledge Label */
 .download-page .security-badge {
   display: flex;
@@ -7476,8 +6414,7 @@ input[type="checkbox"]:checked {
 }
 
 /* =============================================================================
-   PREMIUM MOBILE DESIGN OVERHAUL
-   Next-level mobile experience with native-app feel
+   Mobile Refinements
    ============================================================================= */
 
 /* -----------------------------------------------------------------------------
@@ -7990,7 +6927,7 @@ input[type="checkbox"]:checked {
 }
 
 /* -----------------------------------------------------------------------------
-   Print Styles (just in case)
+   Print Styles
    ----------------------------------------------------------------------------- */
 @media print {
   .mobile-identity-toggle,
