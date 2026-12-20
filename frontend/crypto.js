@@ -1,15 +1,17 @@
 // =============================================================================
-// CrypShare - Cryptographic Operations Module (ES Module)
+// CrypShare cryptography
 // =============================================================================
-// This module provides all cryptographic primitives for the hybrid E2EE system.
+// Every secret stays in the browser; the server only ever receives ciphertext.
 //
-// THREAT MODEL:
-// - Server is untrusted (zero-knowledge)
-// - All secrets remain client-side
-// - AES-256-GCM encrypts file data
-// - ECDH (P-256) for key exchange / identity-based access
-// - ECDSA (P-256) for digital signatures
-// - Link-based access uses key embedded in URL fragment
+// - AES-256-GCM encrypts files, in 64KB chunks
+// - ECDH (P-256) wraps a file's key for each recipient
+// - ECDSA (P-256) signs file metadata
+// - PBKDF2 + AES-GCM encrypts identity backups
+//
+// Encrypted file layout (format version 3):
+//   [1-byte version][2-byte filename length][12-byte IV][4-byte ciphertext length]
+//   [encrypted filename][4-byte chunk count]
+//   then per chunk: [12-byte IV][4-byte ciphertext length][ciphertext + tag]
 // =============================================================================
 
 // ===========================================================================
@@ -18,11 +20,10 @@
 
 const AES_KEY_LENGTH = 256;
 const AES_IV_LENGTH = 12; // 96 bits for AES-GCM
-const CHUNK_SIZE = 64 * 1024; // 64KB chunks for streaming
-const ECDH_CURVE = "P-256"; // WebCrypto compatible, ~128-bit security
+const CHUNK_SIZE = 64 * 1024;
+const ECDH_CURVE = "P-256";
 const ECDSA_CURVE = "P-256";
-const FORMAT_VERSION_CHUNKED = 2; // Legacy, decrypt only: chunks not bound to their position
-const FORMAT_VERSION_AUTHENTICATED = 3; // Same layout, every ciphertext bound to its position
+const FORMAT_VERSION = 3;
 const CHUNKED_HASH_THRESHOLD = 100 * 1024 * 1024; // Larger files hash per chunk
 const PBKDF2_ITERATIONS = 600000; // OWASP recommendation for PBKDF2-HMAC-SHA256
 const LEGACY_PBKDF2_ITERATIONS = 100000; // Backups that don't record their iteration count
@@ -79,9 +80,9 @@ async function combineChunkHashes(chunkHashes) {
   return await sha256(concatenatedHashes);
 }
 
-// Additional authenticated data for format v3. The server can't produce a valid
-// ciphertext for a different position or chunk count, so reordering, dropping or
-// appending chunks fails decryption.
+// Additional authenticated data binding each ciphertext to its position and the
+// chunk count. The server can't produce a valid ciphertext for a different
+// position, so reordering, dropping or appending chunks fails decryption.
 function buildAAD(label, totalChunks, chunkIndex = 0) {
   const labelBytes = new TextEncoder().encode(label);
   const aad = new Uint8Array(labelBytes.length + 8);
@@ -92,23 +93,17 @@ function buildAAD(label, totalChunks, chunkIndex = 0) {
   return aad;
 }
 
-function filenameAAD(version, totalChunks) {
-  return version === FORMAT_VERSION_AUTHENTICATED
-    ? buildAAD("crypshare-v3-filename", totalChunks)
-    : undefined;
+function filenameAAD(totalChunks) {
+  return buildAAD("crypshare-v3-filename", totalChunks);
 }
 
-function chunkAAD(version, totalChunks, chunkIndex) {
-  return version === FORMAT_VERSION_AUTHENTICATED
-    ? buildAAD("crypshare-v3-chunk", totalChunks, chunkIndex)
-    : undefined;
+function chunkAAD(totalChunks, chunkIndex) {
+  return buildAAD("crypshare-v3-chunk", totalChunks, chunkIndex);
 }
 
 /**
- * Hash an ArrayBuffer or Uint8Array using SHA-256.
- * Used for post-decryption integrity verification.
- * IMPORTANT: Uses same algorithm as hashFile() - chunked hashing for large files
- * to ensure hash matches between upload and download verification.
+ * Hash decrypted data the same way hashFile() hashed the original, so the two
+ * can be compared: whole for small files, per chunk for large ones.
  * @param {ArrayBuffer|Uint8Array} data - The data to hash
  * @returns {Promise<string>} Hex-encoded SHA-256 hash
  */
@@ -116,13 +111,10 @@ export async function hashArrayBuffer(data) {
   const buffer = data instanceof ArrayBuffer ? data : data.buffer;
   const byteLength = buffer.byteLength;
 
-  // Match the threshold used in hashFile()
   if (byteLength <= CHUNKED_HASH_THRESHOLD) {
     return await sha256(buffer);
   }
 
-  // For large files, use chunked hashing (same algorithm as hashFile)
-  // Uses subarray() instead of slice() to avoid memory copies - creates views only
   const totalChunks = Math.ceil(byteLength / CHUNK_SIZE);
   const chunkHashes = [];
   const dataView = new Uint8Array(buffer);
@@ -130,7 +122,7 @@ export async function hashArrayBuffer(data) {
   for (let i = 0; i < totalChunks; i++) {
     const start = i * CHUNK_SIZE;
     const end = Math.min(start + CHUNK_SIZE, byteLength);
-    // subarray() creates a view (no copy), slice() would copy the data
+    // A view, not a copy
     const chunk = dataView.subarray(start, end);
 
     const chunkHash = await window.crypto.subtle.digest("SHA-256", chunk);
@@ -238,7 +230,7 @@ async function encryptChunkPacket(chunkData, aesKey, chunkIndex, totalChunks) {
     chunkData,
     aesKey,
     iv,
-    chunkAAD(FORMAT_VERSION_AUTHENTICATED, totalChunks, chunkIndex),
+    chunkAAD(totalChunks, chunkIndex),
   );
   const ciphertextArray = new Uint8Array(ciphertext);
 
@@ -256,7 +248,7 @@ async function encryptChunkPacket(chunkData, aesKey, chunkIndex, totalChunks) {
 export async function createEncryptedHeader(file, aesKey, totalChunks) {
   const headerParts = [];
 
-  headerParts.push(new Uint8Array([FORMAT_VERSION_AUTHENTICATED]));
+  headerParts.push(new Uint8Array([FORMAT_VERSION]));
 
   const filenameBytes = new TextEncoder().encode(file.name);
   const filenameIV = generateIV();
@@ -264,7 +256,7 @@ export async function createEncryptedHeader(file, aesKey, totalChunks) {
     filenameBytes.buffer,
     aesKey,
     filenameIV,
-    filenameAAD(FORMAT_VERSION_AUTHENTICATED, totalChunks),
+    filenameAAD(totalChunks),
   );
   const encryptedFilenameArray = new Uint8Array(encryptedFilename);
 
@@ -358,27 +350,26 @@ export function supportsStreamingUpload() {
 
 export function detectEncryptionFormat(data) {
   const firstByte = new Uint8Array(data.slice(0, 1))[0];
-  if (
-    firstByte === FORMAT_VERSION_CHUNKED ||
-    firstByte === FORMAT_VERSION_AUTHENTICATED
-  ) {
+  if (firstByte === FORMAT_VERSION) {
     return firstByte;
   }
   throw new Error("Unknown encryption format.");
 }
 
-// Optimized chunked decryption (replaces old implementation)
+/** Decrypt a whole encrypted file held in memory. */
 export async function decryptFileChunked(
   encryptedData,
   aesKey,
   onProgress = () => {},
 ) {
-  const { version, filename, totalChunks, headerSize } =
-    await parseEncryptedHeader(new Uint8Array(encryptedData), aesKey);
+  const { filename, totalChunks, headerSize } = await parseEncryptedHeader(
+    new Uint8Array(encryptedData),
+    aesKey,
+  );
   const dataView = new DataView(encryptedData);
   let offset = headerSize;
 
-  // 4. Calculate total size
+  // Size the output buffer up front so it's written once, without copies
   let tempOffset = offset;
   let totalDecryptedSize = 0;
 
@@ -390,7 +381,6 @@ export async function decryptFileChunked(
     tempOffset += ciphertextLength;
   }
 
-  // 5. Decrypt chunks into pre-allocated buffer
   const result = new Uint8Array(totalDecryptedSize);
   let writePosition = 0;
 
@@ -408,7 +398,7 @@ export async function decryptFileChunked(
       ciphertext,
       aesKey,
       iv,
-      chunkAAD(version, totalChunks, i),
+      chunkAAD(totalChunks, i),
     );
     const plaintextArray = new Uint8Array(plaintext);
 
@@ -437,8 +427,8 @@ export async function downloadAndDecryptStreaming(
   const reader = response.body.getReader();
   let receivedLength = 0;
 
-  // FIXED: Always use chunked collection to avoid buffer overflow
-  // when Content-Length header is inaccurate (common with proxies/CDNs)
+  // Collect chunks rather than preallocating from Content-Length, which proxies
+  // and CDNs don't always report accurately
   const chunks = [];
   while (true) {
     const { done, value } = await reader.read();
@@ -487,20 +477,15 @@ export async function downloadAndDecryptStreaming(
  * Returns header info and the offset where chunk data begins.
  * @param {Uint8Array} headerData - At least the first ~1KB of encrypted data
  * @param {CryptoKey} aesKey - The AES key for decrypting the filename
- * @returns {Promise<{version: number, filename: string, totalChunks: number, headerSize: number}>}
+ * @returns {Promise<{filename: string, totalChunks: number, headerSize: number}>}
  */
 async function parseEncryptedHeader(headerData, aesKey) {
-  // 1. Verify version
   const version = headerData[0];
-  if (
-    version !== FORMAT_VERSION_CHUNKED &&
-    version !== FORMAT_VERSION_AUTHENTICATED
-  ) {
+  if (version !== FORMAT_VERSION) {
     throw new Error("Invalid chunked format version");
   }
   let offset = 1;
 
-  // 2. Read filename
   const dataView = new DataView(
     headerData.buffer,
     headerData.byteOffset,
@@ -519,7 +504,7 @@ async function parseEncryptedHeader(headerData, aesKey) {
   );
   offset += filenameCipherLength;
 
-  // 3. Read chunk count (authenticated along with the filename in v3)
+  // The chunk count is authenticated along with the filename
   const totalChunks = dataView.getUint32(offset, false);
   offset += 4;
 
@@ -530,11 +515,11 @@ async function parseEncryptedHeader(headerData, aesKey) {
     ),
     aesKey,
     filenameIV,
-    filenameAAD(version, totalChunks),
+    filenameAAD(totalChunks),
   );
   const filename = new TextDecoder().decode(decryptedFilenameBuffer);
 
-  return { version, filename, totalChunks, headerSize: offset };
+  return { filename, totalChunks, headerSize: offset };
 }
 
 /**
@@ -583,10 +568,10 @@ export async function fetchEncryptedFilename(url, aesKey) {
 }
 
 /**
- * Streaming decryption that yields decrypted chunks one at a time.
- * This is memory-efficient as it never holds the whole file in RAM.
+ * Decrypt chunk by chunk, so the plaintext never has to be held in memory all
+ * at once.
  *
- * @param {ArrayBuffer} encryptedData - The full encrypted file (for now, will be improved)
+ * @param {ArrayBuffer} encryptedData - The whole encrypted file
  * @param {CryptoKey} aesKey - The AES decryption key
  * @param {function} onProgress - Progress callback (0-100)
  * @yields {{chunk: Uint8Array, filename?: string, isFirst: boolean, isLast: boolean}}
@@ -597,10 +582,10 @@ export async function* decryptFileChunkedStreaming(
   onProgress = () => {},
 ) {
   const data = new Uint8Array(encryptedData);
-
-  // Parse header
-  const { version, filename, totalChunks, headerSize } =
-    await parseEncryptedHeader(data, aesKey);
+  const { filename, totalChunks, headerSize } = await parseEncryptedHeader(
+    data,
+    aesKey,
+  );
 
   let offset = headerSize;
   const dataView = new DataView(encryptedData);
@@ -619,7 +604,7 @@ export async function* decryptFileChunkedStreaming(
       ciphertext,
       aesKey,
       iv,
-      chunkAAD(version, totalChunks, i),
+      chunkAAD(totalChunks, i),
     );
     const plaintextArray = new Uint8Array(plaintext);
 
@@ -655,10 +640,8 @@ export async function downloadAndDecryptToStream(
   onDecryptProgress = () => {},
   expectedContentHash = null,
 ) {
-  // Step 1: Download the encrypted file
-  // NOTE: For true streaming we'd need a different encrypted format that allows
-  // reading chunks without knowing total size upfront. For now, we buffer during
-  // download but stream during decryption to reduce peak memory.
+  // The ciphertext is downloaded in full, then decrypted straight to the
+  // destination, so the plaintext is never held in memory as a whole
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Download failed: ${response.status}`);
 
@@ -683,17 +666,14 @@ export async function downloadAndDecryptToStream(
   }
   onDownloadProgress(100);
 
-  // Concatenate download chunks
   const encryptedData = new Uint8Array(receivedLength);
   let pos = 0;
   for (const chunk of chunks) {
     encryptedData.set(chunk, pos);
     pos += chunk.length;
   }
-  // Release download chunks from memory
-  chunks.length = 0;
+  chunks.length = 0; // Let the downloaded pieces be garbage collected
 
-  // Step 2: Stream decrypted chunks to the writable stream
   const writer = writableStream.getWriter();
   let filename = "";
   let bytesWritten = 0;
@@ -996,9 +976,8 @@ export async function hashFile(file, onProgress = () => {}) {
 // ===========================================================================
 
 export async function generateKeyFingerprint(publicKeyJWK) {
-  // CRITICAL: Use canonical JSON (sorted keys) to match server-side computation
-  // Without sorted keys, the same JWK can produce different fingerprints
-  // depending on property insertion order, causing "identity not authorized" errors
+  // Sorted keys make the JSON canonical, so the same key always gives the same
+  // fingerprint here and on the server, whatever order its properties are in
   const sortedKeys = Object.keys(publicKeyJWK).sort();
   const canonical = JSON.stringify(publicKeyJWK, sortedKeys);
   const encoder = new TextEncoder();
@@ -1008,10 +987,8 @@ export async function generateKeyFingerprint(publicKeyJWK) {
 // ===========================================================================
 // Identity Backup Encryption (Password-Based)
 // ===========================================================================
-// These functions enable secure client-side backup of identity keys.
-// The backup file is encrypted with a user-provided password using PBKDF2 + AES-GCM.
-// This maintains zero-knowledge: the server never sees the keys or password.
-// ===========================================================================
+// Backups are encrypted in the browser with a key derived from the user's
+// password, and never sent to the server.
 
 /**
  * Derives a cryptographic key from a user password using PBKDF2.
@@ -1113,5 +1090,3 @@ export async function decryptBackup(backupObj, password) {
     throw new Error("Incorrect password or corrupted backup file.");
   }
 }
-
-// Default export removed in favor of named imports

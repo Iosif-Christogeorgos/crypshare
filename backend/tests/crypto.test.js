@@ -233,33 +233,32 @@ describe("tampering by a malicious server", () => {
   });
 });
 
-describe("files already stored in the old v2 format", () => {
-  it("still decrypt", async () => {
-    const bytes = randomBytes(CHUNK_SIZE * 2 + 10);
-    const { key, encrypted } = await encryptLegacyV2(bytes, "old-file.zip");
-    expect(CryptoModule.detectEncryptionFormat(encrypted)).toBe(2);
-
-    const result = await CryptoModule.decryptFileChunked(encrypted, key);
-    expect(result.filename).toBe("old-file.zip");
-    expect(new Uint8Array(result.data)).toEqual(bytes);
+describe("files in the old v2 format", () => {
+  // v2 didn't bind chunks to their position. Files expire within 7 days, so none
+  // are left, and accepting the format would only weaken the checks.
+  it("are rejected", async () => {
+    const { key, encrypted } = await encryptLegacyV2(
+      randomBytes(CHUNK_SIZE + 10),
+      "old-file.zip",
+    );
+    expect(() => CryptoModule.detectEncryptionFormat(encrypted)).toThrow();
+    await expect(
+      CryptoModule.decryptFileChunked(encrypted, key),
+    ).rejects.toThrow();
   });
 
-  it("still decrypt when streaming", async () => {
-    const bytes = randomBytes(CHUNK_SIZE + 10);
-    const { key, encrypted } = await encryptLegacyV2(bytes, "old-file.zip");
+  it("are rejected when streaming, without writing anything", async () => {
+    const { key, encrypted } = await encryptLegacyV2(
+      randomBytes(CHUNK_SIZE + 10),
+      "old-file.zip",
+    );
     stubFetchResponse(encrypted);
     const { stream, state } = memoryWritable();
 
-    const result = await CryptoModule.downloadAndDecryptToStream(
-      "/x",
-      key,
-      stream,
-    );
-    expect(result.filename).toBe("old-file.zip");
-    expect(state.closed).toBe(true);
-    expect(new Uint8Array(await new Blob(state.written).arrayBuffer())).toEqual(
-      bytes,
-    );
+    await expect(
+      CryptoModule.downloadAndDecryptToStream("/x", key, stream),
+    ).rejects.toThrow();
+    expect(state.written).toEqual([]);
   });
 });
 

@@ -67,9 +67,6 @@ visitor's IP address. No page URL is sent, because referrers are disabled.
 - ECDH shared secrets are used directly as AES keys, without HKDF. Each recipient
   bundle uses a fresh ephemeral key, so this isn't a known practical weakness, but
   changing it needs a key-bundle format version.
-- Files stored in the older v2 format are still accepted until they expire. v2 doesn't
-  protect against reordered or truncated chunks. Files cannot be converted from v3
-  to v2, because v3 authenticates its position data.
 - An expired file stays downloadable until the next cleanup run, at most 15 minutes
   later. An upload whose metadata was never saved is deleted when its upload token
   expires, within about 75 minutes of the upload, with the R2 lifecycle rule as a
