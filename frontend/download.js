@@ -1,9 +1,9 @@
 // =============================================================================
-// CrypShare - Download & Decryption Module (ES Module - Hybrid E2EE)
+// CrypShare download page
 // =============================================================================
-// Supports both:
-// 1. Link-based access - AES key from URL fragment
-// 2. Identity-based access - Decrypt AES key using user's private key
+// Opens a file either with the key in the link's # fragment (Quick Share) or by
+// unwrapping its key with the visitor's private key (Secure Share), then checks
+// its hash and signature before saving it.
 // =============================================================================
 
 import * as CryptoModule from "./crypto.js";
@@ -17,16 +17,16 @@ import {
 } from "./ui-utils.js";
 import { hapticSuccess, hapticHeavy, hapticError } from "./haptics.js";
 
-// Security: Enable post-decryption integrity verification
-const ENABLE_INTEGRITY_CHECK = true;
+const FILE_ID_PATTERN = /^file-[a-f0-9]{64}\.bin$/;
+// Larger files are decrypted chunk by chunk instead of all at once
+const STREAMING_DOWNLOAD_THRESHOLD = 100 * 1024 * 1024;
 
 let currentIdentity = null;
 let fileMetadata = null;
+// This visitor's wrapped file key, if they're a recipient
+let recipientKey = null;
 
-// Threshold for streaming download (100MB)
-const STREAMING_DOWNLOAD_THRESHOLD = 100 * 1024 * 1024;
-
-// Check if File System Access API is available for true streaming downloads
+// The File System Access API lets large files be written straight to disk
 function supportsFileSystemAccess() {
   return typeof window.showSaveFilePicker === "function";
 }
@@ -88,8 +88,7 @@ async function validateDownloadLink() {
     return;
   }
 
-  // Validate fileId format (new format: 64 hex chars, no timestamp)
-  if (!/^file-[a-f0-9]{64}\.bin$/.test(fileId)) {
+  if (!FILE_ID_PATTERN.test(fileId)) {
     showInvalidLinkPage(
       "Invalid Link",
       "This download link appears to be malformed. Please check the URL and try again.",
@@ -119,28 +118,18 @@ async function validateDownloadLink() {
       return;
     }
 
-    // Try to fetch metadata
     await fetchMetadata(fileId);
-
-    // Load user identity
     await loadUserIdentity();
-
-    // Update expiry notice with actual metadata
     updateExpiryNotice();
 
-    // Determine access mode
     if (keyString) {
-      // Link-based access available
       showDownloadReady("link");
     } else if (fileMetadata && (await canDecryptWithIdentity())) {
-      // Identity-based access available (checked both new table and legacy metadata)
       showDownloadReady("identity");
     } else if (fileMetadata && fileMetadata.accessModes?.includes("identity")) {
-      // File has identity-based access but user doesn't have matching identity
-      // This replaces the old check for encryptedKeys.length > 0
+      // Shared with specific people, and this visitor isn't one of them
       showIdentityRequiredPage();
     } else {
-      // No key in URL and no identity access
       showInvalidLinkPage(
         "Missing Decryption Key",
         "This link does not contain the decryption key. You may need to use identity-based access or request a new link.",
@@ -180,8 +169,7 @@ class DetailsUnavailableError extends Error {
 async function fetchMetadata(fileId) {
   const response = await fetch(`/metadata/${encodeURIComponent(fileId)}`);
   if (!response.ok) throw new DetailsUnavailableError(response.status);
-  // null when the file has no metadata (expired, or a legacy link-only upload)
-  fileMetadata = await response.json();
+  fileMetadata = await response.json(); // null if the file has expired
 }
 
 async function loadUserIdentity(retryCount = 0) {
@@ -210,73 +198,39 @@ async function loadUserIdentity(retryCount = 0) {
   }
 }
 
-// Cache for encrypted key fetched from segregated storage
-let cachedEncryptedKey = null;
-
 /**
- * Check if current identity can decrypt this file.
- * Checks both: 1) New segregated file_recipients table, 2) Legacy metadata.encryptedKeys
- * @returns {Promise<boolean>} True if identity can decrypt
+ * Look up this visitor's wrapped file key and keep it for the download.
+ * @returns {Promise<boolean>} True if the visitor is a recipient
  */
 async function canDecryptWithIdentity() {
   if (!currentIdentity) {
     return false;
   }
-
-  // Try to fetch encrypted key from new segregated storage first
-  cachedEncryptedKey = await fetchEncryptedKeyForRecipient();
-  if (cachedEncryptedKey) {
-    return true;
-  }
-
-  // Fallback: Check legacy metadata.encryptedKeys (for files uploaded before migration)
-  if (fileMetadata?.encryptedKeys?.length > 0) {
-    const legacyKey = fileMetadata.encryptedKeys.find(
-      (ek) => ek.recipientFingerprint === currentIdentity.fingerprint,
-    );
-    if (legacyKey) {
-      cachedEncryptedKey = legacyKey;
-      return true;
-    }
-  }
-
-  return false;
+  recipientKey = await fetchEncryptedKeyForRecipient();
+  return recipientKey !== null;
 }
 
 /**
- * Fetch encrypted key from segregated file_recipients table.
- * SECURITY: Uses fingerprint-based lookup - only the private key holder can decrypt.
- * @returns {Promise<Object|null>} The encrypted key bundle or null
+ * Fetch the file key wrapped for this visitor's fingerprint. Only their private
+ * key can unwrap it, so asking reveals nothing to anyone else.
+ * @returns {Promise<Object|null>} The wrapped key, or null if not a recipient
  */
 async function fetchEncryptedKeyForRecipient() {
   if (!currentIdentity || !fileMetadata) {
     return null;
   }
 
-  // Extract file ID from URL
-  const urlParams = new URLSearchParams(window.location.search);
-  const fileId = urlParams.get("id");
+  const fileId = new URLSearchParams(window.location.search).get("id");
   if (!fileId) {
     return null;
   }
 
-  // SECURITY: Normalize fingerprint to lowercase for consistent lookup
-  const normalizedFingerprint = currentIdentity.fingerprint.toLowerCase();
+  const fingerprint = currentIdentity.fingerprint.toLowerCase();
   const response = await fetch(
-    `/recipient-key/${encodeURIComponent(fileId)}/${encodeURIComponent(normalizedFingerprint)}`,
+    `/recipient-key/${encodeURIComponent(fileId)}/${encodeURIComponent(fingerprint)}`,
   );
   if (!response.ok) throw new DetailsUnavailableError(response.status);
-  return await response.json(); // The encrypted key, or null if not a recipient
-}
-
-/**
- * Get the matching encrypted key for current identity.
- * Uses cached value from canDecryptWithIdentity() check.
- * @returns {Object|null} The encrypted key bundle or null
- */
-function getMatchingEncryptedKey() {
-  // Return cached key from canDecryptWithIdentity() check
-  return cachedEncryptedKey;
+  return await response.json();
 }
 
 // =============================================================================
@@ -309,8 +263,7 @@ function showInvalidLinkPage(title, message) {
 
 function showIdentityRequiredPage() {
   const card = document.querySelector(".card");
-  // Note: With segregated storage, we can't show recipient count (that's the point - privacy!)
-  // For legacy files with encryptedKeys in metadata, we could show count but choose not to for consistency
+  // The recipient list is private, so not even its length is shown
   const recipientInfo = "This file is encrypted for specific recipients.";
 
   card.innerHTML = `
@@ -502,14 +455,9 @@ function showSignatureStep() {
   }
 }
 
-// Run validation when page loads
-// Use a more robust initialization that ensures all modules are ready
 async function initializeDownloadPage() {
   await validateDownloadLink();
 
-  // ==========================================================================
-  // Event Listeners (replaces inline onclick handlers for strict CSP)
-  // ==========================================================================
   document
     .getElementById("alertCloseBtn")
     ?.addEventListener("click", hideAlert);
@@ -585,7 +533,6 @@ async function startDownload() {
       );
     }
 
-    // Get parameters from URL
     const urlParams = new URLSearchParams(window.location.search);
     const fileId = urlParams.get("id");
     const keyString = window.location.hash.substring(1);
@@ -594,12 +541,11 @@ async function startDownload() {
       throw new Error("Invalid download link. Missing file ID.");
     }
 
-    // Validate fileId format (new format: 64 hex chars, no timestamp)
-    if (!/^file-[a-f0-9]{64}\.bin$/.test(fileId)) {
+    if (!FILE_ID_PATTERN.test(fileId)) {
       throw new Error("Invalid file ID format.");
     }
 
-    // Step 1: Check file size to decide streaming vs buffered
+    // The file's size decides between decrypting in memory and streaming
     const headResponse = await fetch(
       `/download/${encodeURIComponent(fileId)}`,
       {
@@ -624,11 +570,10 @@ async function startDownload() {
 
     updateStep("step1", "pending");
 
-    // Step 2: Get decryption key (link-based or identity-based)
+    // The file key: from the link, or unwrapped with the visitor's private key
     let key;
 
     if (keyString) {
-      // Link-based access: import key from URL fragment
       const jwk = {
         kty: "oct",
         k: keyString,
@@ -642,15 +587,13 @@ async function startDownload() {
         throw new Error("Invalid decryption key. The link may be corrupted.");
       }
     } else {
-      // Identity-based access: decrypt key using private key
       if (!currentIdentity) {
         throw new Error(
           "No identity available. Please set up your identity first.",
         );
       }
 
-      const encryptedKeyBundle = getMatchingEncryptedKey();
-      if (!encryptedKeyBundle) {
+      if (!recipientKey) {
         throw new Error(
           "Your identity is not authorized to decrypt this file.",
         );
@@ -658,7 +601,7 @@ async function startDownload() {
 
       try {
         key = await CryptoModule.decryptKeyWithPrivateKey(
-          encryptedKeyBundle,
+          recipientKey,
           currentIdentity.encryption.privateKey,
         );
       } catch (keyError) {
@@ -668,13 +611,12 @@ async function startDownload() {
     }
     updateStep("step2", "complete");
 
-    // Step 3: Download and decrypt
+    // Download and decrypt. Large files go straight to disk where the browser
+    // allows it, then fall back to chunked decryption in memory.
     let decryptedResult;
     let streamingSucceeded = false;
 
     if (useStreaming && supportsFileSystemAccess()) {
-      // TRUE STREAMING: Use File System Access API to write directly to disk
-      // This avoids loading the entire decrypted file into memory
       try {
         updateButtonProgress(btn, "preparing");
 
@@ -691,7 +633,6 @@ async function startDownload() {
           console.warn("Could not read filename:", headerError.message);
         }
 
-        // Get file handle from user - they pick where to save
         const fileHandle = await window.showSaveFilePicker({
           suggestedName: suggestedName,
           types: [
@@ -706,7 +647,6 @@ async function startDownload() {
 
         updateButtonProgress(btn, "downloading", 0);
 
-        // Use the new streaming decryption function
         const result = await CryptoModule.downloadAndDecryptToStream(
           `/download/${encodeURIComponent(fileId)}`,
           key,
@@ -720,16 +660,15 @@ async function startDownload() {
           (decryptProgress) => {
             updateButtonProgress(btn, "decrypting", decryptProgress);
           },
-          ENABLE_INTEGRITY_CHECK ? fileMetadata?.contentHash : null,
+          fileMetadata?.contentHash ?? null,
         );
 
         updateStep("step1", "complete");
         updateStep("step3", "complete");
 
-        // File was written directly to disk - create a minimal result object
         decryptedResult = {
           filename: result.filename,
-          data: null, // Data was streamed to disk, not held in memory
+          data: null,
           streamedToDisk: true,
           bytesWritten: result.bytesWritten,
           contentHash: result.contentHash,
@@ -737,7 +676,7 @@ async function startDownload() {
 
         streamingSucceeded = true;
       } catch (streamError) {
-        // User cancelled the save dialog or streaming failed
+        // AbortError means the user closed the save dialog
         if (streamError.name === "AbortError") {
           throw new Error("Download cancelled.");
         }
@@ -745,31 +684,26 @@ async function startDownload() {
           "Streaming download failed, falling back to buffered:",
           streamError.message,
         );
-        // Fall through to buffered approach
       }
     }
 
     if (!streamingSucceeded && useStreaming) {
-      // Fallback: Memory-based streaming for browsers without File System Access API
       decryptedResult = await CryptoModule.downloadAndDecryptStreaming(
         `/download/${encodeURIComponent(fileId)}`,
         key,
         (downloadProgress) => {
-          // Download progress (step 1)
           updateButtonProgress(btn, "downloading", downloadProgress);
           if (downloadProgress >= 100) {
             updateStep("step1", "complete");
           }
         },
         (decryptProgress) => {
-          // Decryption progress (step 3)
           updateButtonProgress(btn, "decrypting", decryptProgress);
         },
       );
       updateStep("step1", "complete");
       updateStep("step3", "complete");
     } else if (!useStreaming) {
-      // Buffered download for small files (original approach)
       updateButtonProgress(btn, "downloading", 0);
 
       const response = await fetch(`/download/${encodeURIComponent(fileId)}`);
@@ -783,7 +717,6 @@ async function startDownload() {
         throw new Error(`Failed to fetch file: ${response.status}`);
       }
 
-      // Read with progress for small files too
       const contentLength = parseInt(
         response.headers.get("Content-Length") || "0",
         10,
@@ -803,7 +736,6 @@ async function startDownload() {
         }
       }
 
-      // Combine chunks into single buffer
       const encryptedBlob = new Uint8Array(receivedLength);
       let position = 0;
       for (const chunk of chunks) {
@@ -814,7 +746,6 @@ async function startDownload() {
       updateButtonProgress(btn, "downloading", 100);
       updateStep("step1", "complete");
 
-      // Verify format and decrypt
       try {
         decryptedResult = await CryptoModule.decryptFileChunked(
           encryptedBlob.buffer,
@@ -836,37 +767,32 @@ async function startDownload() {
       updateStep("step3", "complete");
     }
 
-    // Step 5: Prepare download
     updateStep("step4", "complete");
 
-    // Handle streaming-to-disk case (File System Access API)
+    // Streamed files are already saved, and their hash was checked while writing
     if (decryptedResult.streamedToDisk) {
-      // File was already written directly to disk by the streaming decryptor
-      // No need to create a blob or trigger download - it's already saved!
       await verifyFileSignature({
         filename: decryptedResult.filename,
         size: decryptedResult.bytesWritten,
         contentHash: decryptedResult.contentHash,
       });
 
-      // Success state
       hapticHeavy();
       btn.disabled = false;
       updateButtonProgress(btn, "complete");
       btn.classList.add("btn-secondary");
       btn.classList.remove("btn-primary");
-      return; // Exit early - file is already saved
+      return;
     }
 
-    // Standard (non-streaming) path: create blob and trigger download
     const { filename: originalFilename, data: fileContentBuffer } =
       decryptedResult;
     const fileContent = new Uint8Array(fileContentBuffer);
 
-    // Step 4a: SECURITY - Verify file integrity (content hash)
-    // This detects if a malicious admin swapped the file in storage
+    // Compare with the hash recorded at upload. For signed files the signature
+    // covers that hash, so this ties the decrypted file to its sender.
     const decryptedHash = await CryptoModule.hashArrayBuffer(fileContentBuffer);
-    if (ENABLE_INTEGRITY_CHECK && fileMetadata?.contentHash) {
+    if (fileMetadata?.contentHash) {
       updateButtonProgress(btn, "verifying");
       updateStep("step4", "pending");
 
@@ -877,11 +803,8 @@ async function startDownload() {
             "The file may have been tampered with. Do not trust this file.",
         );
       }
-      // Hash verified - file is authentic
-      console.log("✅ File integrity verified: hash matches");
     }
 
-    // Step 4b: Verify signature if present
     await verifyFileSignature({
       filename: originalFilename,
       size: fileContent.length,
@@ -890,10 +813,6 @@ async function startDownload() {
 
     const sanitizedFilename = sanitizeFilename(originalFilename);
 
-    // Note: Hash verification is now performed in Step 4a above.
-    // This provides defense-in-depth against malicious admin attacks.
-
-    // Create download
     const blob = new Blob([fileContent]);
     const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -904,8 +823,7 @@ async function startDownload() {
     document.body.removeChild(a);
     URL.revokeObjectURL(blobUrl);
 
-    // Success state
-    hapticHeavy(); // Strong feedback for successful download
+    hapticHeavy();
     btn.disabled = false;
     updateButtonProgress(btn, "complete");
     btn.classList.add("btn-secondary");
